@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { View, Text, Image, Switch, Alert, TouchableOpacity } from "react-native";
+import { View, Text, Image, Switch, Alert, TouchableOpacity, StyleSheet } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import TrLayout from "../components/transporter/TrLayout";
 import TrDeliveryCard from "../components/transporter/TrDeliveryCard";
@@ -49,6 +49,7 @@ export default function TrHomeScreen({ navigation }: any) {
   const t = d.transporter;
   const s = d.summary;
   const badge = TR_BADGE[t.badge] ?? TR_BADGE.NOVO;
+  const switchBlocked = !t.vehicleReady && !t.isAvailable;
 
   async function toggleAvailability(value: boolean) {
     setBusy(true);
@@ -60,6 +61,20 @@ export default function TrHomeScreen({ navigation }: any) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function explainBlocked() {
+    if (!t.vehicleType) {
+      Alert.alert("Ainda não pode ficar disponível", "Primeiro registe o veículo: escolha o tipo e indique a capacidade em kg.", [
+        { text: "Agora não", style: "cancel" },
+        { text: "Registar o veículo", onPress: () => navigation.navigate("TrVehicleForm") },
+      ]);
+      return;
+    }
+    Alert.alert("Ainda não pode ficar disponível", "O veículo tem de estar operacional e com a capacidade de carga indicada. Veja o estado do veículo.", [
+      { text: "Agora não", style: "cancel" },
+      { text: "Ver o veículo", onPress: () => navigation.navigate("TrVehicle") },
+    ]);
   }
 
   function openAlert(a: any) {
@@ -129,7 +144,10 @@ export default function TrHomeScreen({ navigation }: any) {
               </Text>
               {t.regions.length > 0 ? <Text style={u.muted}>🧭 {t.regions.join(", ")}</Text> : null}
             </View>
-            <Switch value={t.isAvailable} onValueChange={toggleAvailability} disabled={busy || (!t.vehicleReady && !t.isAvailable)} trackColor={{ true: colors.primary, false: "#BDBDBD" }} />
+            <View>
+              <Switch value={t.isAvailable} onValueChange={toggleAvailability} disabled={busy || switchBlocked} trackColor={{ true: colors.primary, false: "#BDBDBD" }} />
+              {switchBlocked ? <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={explainBlocked} /> : null}
+            </View>
           </View>
         </Card>
 
