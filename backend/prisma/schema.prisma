@@ -1537,6 +1537,9 @@ model ServicePoint {
   address String?
   phone String?
   hours String?
+  lat Float?
+  lng Float?
+  notes String?
   createdAt DateTime @default(now())
   @@map("service_points")
 }
