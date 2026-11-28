@@ -696,6 +696,7 @@ model TransporterProfile {
   vehicleStatus String?
   vehicleStatusNote String?
   notifyNewLoads Boolean @default(false)
+  shareLocation Boolean @default(false)
   vehicleType String?
   submittedAt DateTime?
   verificationNote String?
