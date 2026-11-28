@@ -705,6 +705,7 @@ model TransporterProfile {
   transporterKind String?
   vehicleBrand String?
   vehicleModel String?
+  plate String?
   vehicleYear Int @default(0)
   vehiclePhotos String[]
   cargoTypes String[]
