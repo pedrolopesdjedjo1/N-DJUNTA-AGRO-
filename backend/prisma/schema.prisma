@@ -172,21 +172,27 @@ model Report {
   @@map("reports")
 }
 model TransportOffer {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   transporterId String
-  transporter   User     @relation(fields: [transporterId], references: [id])
-  origin        String
-  destination   String
-  capacity      String
-  price         Float
-  availableDate DateTime
+  transporter   User      @relation(fields: [transporterId], references: [id])
+  origin        String?
+  destination   String?
+  capacity      String?
+  price         Float?
+  availableDate DateTime?
   notes         String?
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
 
   // --- campos usados pelo código (acrescentados) ---
   status String?
   departureDate DateTime?
+  fromText String?
+  fromRegionKey String?
+  toText String?
+  toRegionKey String?
+  capacityKg Float?
+  cargoTypes String[]
   @@map("transport_offers")
 }
 enum PaymentMethodType {
