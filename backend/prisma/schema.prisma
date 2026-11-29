@@ -384,6 +384,10 @@ model Order {
   deliveryOption String?
   deliveryAddress String?
   notes String?
+  desiredDate DateTime?
+  paymentMethod String?
+  shippingCost Float?
+  groupId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
   items OrderItem[]
