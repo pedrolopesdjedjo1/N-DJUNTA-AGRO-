@@ -1115,7 +1115,7 @@ model Store {
 
 model Promotion {
   id String @id @default(uuid())
-  productId String
+  productId String?
   isActive Boolean @default(false)
   startsAt DateTime
   endsAt DateTime?
