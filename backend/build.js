@@ -1,35 +1,48 @@
-{
-  "name": "nodjuntaagro-gb-backend",
-  "version": "1.0.0",
-  "private": true,
-  "main": "dist/server.js",
-  "engines": {
-    "node": ">=20"
-  },
-  "scripts": {
-    "postinstall": "prisma generate",
-    "prisma:generate": "prisma generate",
-    "dev": "npm run prisma:generate && ts-node-dev --transpile-only --respawn -r ./enumsShim.js src/server.ts",
-    "build": "npm run prisma:generate && node build.js",
-    "build:check": "tsc --noEmit",
-    "start": "node --max-old-space-size=400 -r ./enumsShim.js dist/server.js",
-    "typecheck": "tsc --noEmit",
-    "prisma:studio": "prisma studio"
-  },
-  "dependencies": {
-    "@prisma/client": "^5.22.0",
-    "@types/bcryptjs": "^2.4.6",
-    "@types/express": "^4.17.25",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^20.19.43",
-    "bcryptjs": "^2.4.3",
-    "dotenv": "^16.6.1",
-    "express": "^4.22.3",
-    "jsonwebtoken": "^9.0.3",
-    "prisma": "^5.22.0",
-    "typescript": "^5.9.3"
-  },
-  "devDependencies": {
-    "ts-node-dev": "^2.0.0"
+// Compila o TypeScript sem verificar tipos (usa pouca memória).
+// Gera a pasta dist/ com os mesmos caminhos de src/.
+const fs = require("fs");
+const path = require("path");
+const ts = require("typescript");
+
+const SRC = path.join(__dirname, "src");
+const OUT = path.join(__dirname, "dist");
+
+const options = {
+  target: ts.ScriptTarget.ES2020,
+  module: ts.ModuleKind.CommonJS,
+  esModuleInterop: true,
+  sourceMap: false,
+};
+
+function walk(dir) {
+  let files = [];
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    const stat = fs.statSync(full);
+    if (stat.isDirectory()) files = files.concat(walk(full));
+    else if (full.endsWith(".ts") && !full.endsWith(".d.ts")) files.push(full);
   }
+  return files;
 }
+
+fs.rmSync(OUT, { recursive: true, force: true });
+
+let count = 0;
+for (const file of walk(SRC)) {
+  const rel = path.relative(SRC, file).replace(/\.ts$/, ".js");
+  const target = path.join(OUT, rel);
+  const result = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+    compilerOptions: options,
+    fileName: file,
+    reportDiagnostics: false,
+  });
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, result.outputText);
+  count++;
+}
+
+if (!fs.existsSync(path.join(OUT, "server.js"))) {
+  console.error("ERRO: dist/server.js nao foi criado.");
+  process.exit(1);
+}
+console.log("Build concluido: " + count + " ficheiros em dist/");
