@@ -661,7 +661,7 @@ model DeliveryEvent {
   kind String
   deliveryId String
   actorId String
-  message String
+  message String?
   category String @default("")
   lat Float?
   lng Float?
