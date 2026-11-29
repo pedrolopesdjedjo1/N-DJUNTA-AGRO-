@@ -1145,6 +1145,13 @@ model CartItem {
 model UserSettings {
   id String @id @default(uuid())
   userId String @unique
+  notifyOrders Boolean @default(true)
+  notifyMessages Boolean @default(true)
+  notifyPayments Boolean @default(true)
+  notifyDeliveries Boolean @default(true)
+  notifyPromotions Boolean @default(true)
+  notifyPrices Boolean @default(true)
+  notifyAlerts Boolean @default(true)
   @@map("user_settings")
 }
 
