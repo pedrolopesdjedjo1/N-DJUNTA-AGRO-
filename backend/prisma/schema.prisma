@@ -85,6 +85,7 @@ model Product {
   favoritedBy Favorite[]
   // --- campos usados pelo código (acrescentados) ---
   department String?
+  subcategory String?
   details Json?
   orderItems OrderItem[]
   @@map("products")
