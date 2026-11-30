@@ -344,18 +344,34 @@ const AREA_POR_PERFIL: Record<string, string> = {
   ADMIN: "BoDashboard",
 };
 
-// Rota "Area": abre a área do perfil de quem entrou
+function Carregando() {
+  return (
+    <View style={styles.loading}>
+      <ActivityIndicator size="large" color={VERDE} />
+    </View>
+  );
+}
+
+// Primeira tela do app: abre direto na área do perfil de quem entrou
 function AreaScreen({ navigation }: any) {
   const { user } = useAuth() as any;
   useEffect(() => {
     const destino = AREA_POR_PERFIL[user?.role ?? ""] ?? "Home";
     navigation.replace(destino);
   }, []);
-  return (
-    <View style={styles.loading}>
-      <ActivityIndicator size="large" color={VERDE} />
-    </View>
-  );
+  return <Carregando />;
+}
+
+// Rota "Home": leva sempre para a área do perfil.
+// Só mostra a Home comum se o perfil for desconhecido.
+function HomeRoute(props: any) {
+  const { user } = useAuth() as any;
+  const destino = AREA_POR_PERFIL[user?.role ?? ""];
+  useEffect(() => {
+    if (destino) props.navigation.replace(destino);
+  }, []);
+  if (!destino) return <HomeScreen {...props} />;
+  return <Carregando />;
 }
 
 // Títulos em português a partir do nome da rota
@@ -575,9 +591,9 @@ function titulo(nome: string, lang: string): string {
   const partes = nome.match(/[A-Z][a-z0-9]*/g) ?? [nome];
   return partes.map((p) => traduz(PALAVRAS[p] ?? p, lang)).join(" ");
 }
+
 // Estas telas têm o seu próprio menu/cabeçalho, por isso não mostram o cabeçalho do sistema
 const SEM_CABECALHO = new Set<string>([
-
   "AgentClients",
   "AgentEarnings",
   "AgentHome",
@@ -746,7 +762,6 @@ const TITULOS: Record<string, string> = {
 };
 
 const TELAS: Array<[string, React.ComponentType<any>]> = [
-
   ["AddProduct", AddProductScreen],
   ["AdminAgentCase", AdminAgentCaseScreen],
   ["AdminAgentCases", AdminAgentCasesScreen],
@@ -1064,21 +1079,20 @@ export default function AppNavigator() {
   const { language } = useLanguage();
 
   if (loading) {
-    return (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" color={VERDE} />
-      </View>
-    );
+    return <Carregando />;
   }
 
   return (
     <AparenciaProvider>
       <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false, ...cabecalho }}>
+        <Stack.Navigator
+          initialRouteName={user ? "Area" : "Login"}
+          screenOptions={{ headerShown: false, ...cabecalho }}
+        >
           {user ? (
             <>
-              <Stack.Screen name="Home" component={HomeScreen} />
               <Stack.Screen name="Area" component={AreaScreen} />
+              <Stack.Screen name="Home" component={HomeRoute} />
               {TELAS.map(([nome, componente]) => (
                 <Stack.Screen
                   key={nome}
