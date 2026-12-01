@@ -87,6 +87,7 @@ model Product {
   department String?
   subcategory String?
   details Json?
+  stock Int?
   orderItems OrderItem[]
   @@map("products")
 }
@@ -418,6 +419,7 @@ model Organization {
   whatsapp String?
   foundedYear Int @default(0)
   parentInstitution String?
+  registrationNumber String?
   @@map("organizations")
 }
 
@@ -510,6 +512,7 @@ model AdminProfile {
   previousRole String?
   status String @default("")
   statusNote String?
+  lastLoginAt DateTime?
   @@map("admin_profiles")
 }
 
@@ -583,6 +586,10 @@ model Banner {
   title String @default("")
   audiences String[]
   createdAt DateTime @default(now())
+  body String?
+  imageUrl String?
+  linkKind String?
+  linkTarget String?
   @@map("banners")
 }
 
@@ -680,6 +687,7 @@ model GovProgram {
   regions String[]
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
+  budget Float?
   @@map("gov_programs")
 }
 
@@ -844,6 +852,7 @@ model AgentCommission {
   orderCompletedAt DateTime
   paidBy String
   createdAt DateTime @default(now())
+  base Float?
   @@map("agent_commissions")
 }
 
@@ -950,12 +959,21 @@ model ProductModeration {
   productId String? @unique
   status String @default("")
   wasAvailable Boolean?
+  category String?
+  reason String?
+  reviewedAt DateTime?
+  qualityFlags String[]
   @@map("product_moderations")
 }
 
 model MarketCategory {
   id String @id @default(uuid())
   department String? @unique
+  label String?
+  icon String?
+  isActive Boolean @default(true)
+  sortOrder Int @default(0)
+  subcategories String[]
   @@map("market_categories")
 }
 
@@ -975,6 +993,8 @@ model Opportunity {
   deadline DateTime?
   title String @default("")
   createdAt DateTime @default(now())
+  kind String?
+  slots Int?
   @@map("opportunities")
 }
 
@@ -1055,6 +1075,10 @@ model AgentNeed {
   category String @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
+  description String?
+  locality String?
+  peopleAffected Int?
+  priority String?
   @@map("agent_needs")
 }
 
@@ -1063,6 +1087,13 @@ model AgentTask {
   agentId String?
   status String @default("")
   doneAt DateTime?
+  title String?
+  description String?
+  dueDate DateTime?
+  kind String?
+  priority String?
+  clientId String?
+  createdAt DateTime @default(now())
   @@map("agent_tasks")
 }
 
