@@ -21,7 +21,7 @@ enum UserRole {
   GOVERNO
   ONG
   ADMIN
-  ARTESANATO
+  ARTESAO
 }
 
 model User {
@@ -420,6 +420,10 @@ model Organization {
   foundedYear Int @default(0)
   parentInstitution String?
   registrationNumber String?
+  responsibleName String?
+  responsibleRole String?
+  responsiblePhone String?
+  responsibleEmail String?
   @@map("organizations")
 }
 
