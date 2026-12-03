@@ -40,8 +40,9 @@ function plain(value: any): string {
     .trim();
 }
 
+// No banco o perfil do agente chama-se AGENTE_DIGITAL
 export function assertAgent(role?: string) {
-  if (role !== "AGENTE") {
+  if (role !== "AGENTE_DIGITAL") {
     throw new Error("Esta área é reservada aos agentes.");
   }
 }
@@ -176,8 +177,9 @@ export async function saveProfile(userId: string, role: string | undefined, inpu
   if (input?.serviceLat !== undefined || input?.serviceLng !== undefined) {
     const has = (v: any) => v !== undefined && v !== null && v !== "";
     if (!has(input.serviceLat) && !has(input.serviceLng)) {
-      data.serviceLat = null;
-      data.serviceLng = null;
+      // as coordenadas são número obrigatório no banco: 0 significa "sem localização"
+      data.serviceLat = 0;
+      data.serviceLng = 0;
     } else {
       const lat = Number(input.serviceLat);
       const lng = Number(input.serviceLng);
