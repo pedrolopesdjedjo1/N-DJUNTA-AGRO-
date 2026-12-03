@@ -138,7 +138,8 @@ async function addEvent(
       deliveryId,
       actorId,
       kind,
-      category: extra.category ?? null,
+      // category é texto obrigatório no banco: sem categoria, grava texto vazio
+      category: extra.category ?? "",
       message: extra.message ?? null,
       lat: extra.lat ?? null,
       lng: extra.lng ?? null,
