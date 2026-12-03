@@ -86,8 +86,9 @@ export async function ensureOrganization(userId: string) {
     throw new Error("Usuário não encontrado.");
   }
 
+  // phone e region são obrigatórios no banco: sem valor, grava texto vazio
   return prisma.organization.create({
-    data: { ownerId: userId, name: user.name, phone: user.phone ?? null, region: user.location ?? null },
+    data: { ownerId: userId, name: user.name, phone: user.phone ?? "", region: user.location ?? "" },
   });
 }
 
@@ -147,9 +148,10 @@ export async function saveOrganization(userId: string, role: string | undefined,
   if (Array.isArray(input?.areas)) {
     data.areas = input.areas.map(String).filter((a: string) => AREA_VALUES.includes(a)).slice(0, 8);
   }
-  if (input?.region !== undefined) data.region = clean(input.region, 80);
+  // region e phone são obrigatórios no banco: campo vazio grava texto vazio
+  if (input?.region !== undefined) data.region = clean(input.region, 80) ?? "";
   if (input?.address !== undefined) data.address = clean(input.address, 200);
-  if (input?.phone !== undefined) data.phone = readPhone(input.phone);
+  if (input?.phone !== undefined) data.phone = readPhone(input.phone) ?? "";
   if (input?.email !== undefined) data.email = readEmail(input.email);
   if (input?.website !== undefined) data.website = readWebsite(input.website);
   if (input?.facebook !== undefined) data.facebook = clean(input.facebook, 200);
@@ -163,7 +165,8 @@ export async function saveOrganization(userId: string, role: string | undefined,
   }
   if (input?.foundedYear !== undefined) {
     if (input.foundedYear === null || input.foundedYear === "") {
-      data.foundedYear = null;
+      // foundedYear é número obrigatório no banco: 0 significa "sem ano"
+      data.foundedYear = 0;
     } else {
       const year = Math.floor(Number(input.foundedYear));
       if (isNaN(year) || year < 1900 || year > new Date().getFullYear()) {
