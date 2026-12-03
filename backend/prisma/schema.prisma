@@ -917,6 +917,13 @@ model GovPlace {
 model Publication {
   id String @id @default(uuid())
   ownerId String?
+  kind String @default("")
+  title String @default("")
+  body String?
+  imageUrls String[]
+  videoUrl String?
+  projectId String?
+  communityName String?
   notifiedRegion Boolean @default(false)
   isPublished Boolean @default(false)
   region String?
