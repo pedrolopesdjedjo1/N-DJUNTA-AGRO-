@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma";
 import { usersByIds } from "../lib/userLookup";
 
 const MANAGER_ROLES = ["ADMIN", "GOVERNO", "ONG"];
+const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000;
 
 export function canManage(role?: string) {
   return MANAGER_ROLES.includes(role ?? "");
@@ -28,7 +29,7 @@ export async function listEvents(userId: string, filters: EventFilters) {
     where.kind = filters.kind as EventKind;
   }
   if (filters.area) {
-    and.push({ OR: [{ area: filters.area }, { area: null }, { area: "GERAL" }] });
+    and.push({ OR: [{ area: filters.area }, { area: "GERAL" }] });
   }
   if (filters.q) {
     and.push({
@@ -40,7 +41,7 @@ export async function listEvents(userId: string, filters: EventFilters) {
     });
   }
   if (filters.when === "past") {
-    and.push({ startsAt: { lt: now } }, { OR: [{ endsAt: null }, { endsAt: { lt: now } }] });
+    and.push({ startsAt: { lt: now } }, { endsAt: { lt: now } });
   } else if (filters.when !== "all") {
     and.push({ OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] });
   }
@@ -106,26 +107,30 @@ export async function createEvent(userId: string, role: string | undefined, inpu
   }
 
   const startsAt = new Date(input.startsAt);
-  const endsAt = input.endsAt ? new Date(input.endsAt) : null;
-  if (isNaN(startsAt.getTime()) || (endsAt && isNaN(endsAt.getTime()))) {
+  const givenEnd = input.endsAt ? new Date(input.endsAt) : null;
+  if (isNaN(startsAt.getTime()) || (givenEnd && isNaN(givenEnd.getTime()))) {
     throw new Error("Data inválida.");
   }
-  if (endsAt && endsAt < startsAt) {
+  if (givenEnd && givenEnd < startsAt) {
     throw new Error("A data final deve ser depois da inicial.");
   }
 
+  // No banco a data final é obrigatória: sem data final, o evento dura 2 horas
+  const endsAt = givenEnd ?? new Date(startsAt.getTime() + DEFAULT_DURATION_MS);
+
+  // description, organizerName, organizerContact e area também são obrigatórios no banco
   return prisma.event.create({
     data: {
       createdById: userId,
       kind: kind as EventKind,
       title,
-      description: clean(input.description, 1500),
+      description: clean(input.description, 1500) ?? "",
       location,
       startsAt,
       endsAt,
-      organizerName: clean(input.organizerName, 120),
-      organizerContact: clean(input.organizerContact, 120),
-      area: clean(input.area, 30),
+      organizerName: clean(input.organizerName, 120) ?? "",
+      organizerContact: clean(input.organizerContact, 120) ?? "",
+      area: clean(input.area, 30) ?? "GERAL",
     },
   });
 }
