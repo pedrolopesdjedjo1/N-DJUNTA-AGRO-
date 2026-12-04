@@ -637,15 +637,17 @@ model NgoProject {
   endDate DateTime?
   name String @default("")
   isPublic Boolean @default(false)
-  area Float @default(0)
+  area String @default("")
   region String?
   startDate DateTime?
   budget Float @default(0)
-  targetBeneficiaries String?
+  targetBeneficiaries Int?
   coverUrl String?
   lat Float?
   lng Float?
   description String?
+  objectives String?
+  communities String[]
   focus String?
   updatedAt DateTime @default(now()) @updatedAt
   @@map("ngo_projects")
