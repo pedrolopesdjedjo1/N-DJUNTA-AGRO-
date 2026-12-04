@@ -57,15 +57,16 @@ export async function createLearning(userId: string, role: string | undefined, i
     throw new Error("Categoria inválida.");
   }
 
+  // body, videoUrl e imageUrl são obrigatórios no banco: sem valor, grava texto vazio
   return prisma.learningItem.create({
     data: {
       createdById: userId,
       category: category as LearningCategory,
       area: clean(input.area, 30) ?? "GERAL",
       title,
-      body: clean(input.body),
-      videoUrl: httpsUrl(input.videoUrl),
-      imageUrl: httpsUrl(input.imageUrl),
+      body: clean(input.body) ?? "",
+      videoUrl: httpsUrl(input.videoUrl) ?? "",
+      imageUrl: httpsUrl(input.imageUrl) ?? "",
     },
   });
 }
