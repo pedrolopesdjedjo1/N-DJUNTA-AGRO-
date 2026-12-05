@@ -1224,6 +1224,7 @@ model UserSettings {
   notifyPromotions Boolean @default(true)
   notifyPrices Boolean @default(true)
   notifyAlerts Boolean @default(true)
+  notifyOpportunities Boolean @default(true)
   @@map("user_settings")
 }
 
