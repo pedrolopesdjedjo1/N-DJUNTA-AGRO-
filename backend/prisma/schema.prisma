@@ -1008,6 +1008,14 @@ model Opportunity {
   createdAt DateTime @default(now())
   kind String?
   slots Int?
+  description String?
+  requirements String?
+  benefits String?
+  area String?
+  region String?
+  amount Float?
+  contact String?
+  link String?
   @@map("opportunities")
 }
 
