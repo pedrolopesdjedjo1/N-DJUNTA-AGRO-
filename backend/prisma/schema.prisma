@@ -1321,9 +1321,9 @@ model NgoCommunity {
   region String @default("")
   type String @default("")
   population Float @default(0)
-  lat Float @default(0)
-  lng Float @default(0)
-  description String @default("")
+  lat Float?
+  lng Float?
+  description String?
   @@map("ngo_communities")
 }
 
