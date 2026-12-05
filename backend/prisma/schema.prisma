@@ -921,6 +921,11 @@ model GovPlace {
   status String @default("")
   schedule String?
   ownerId String?
+  description String?
+  address String?
+  phone String?
+  capacity String?
+  products String[]
   @@map("gov_places")
 }
 
