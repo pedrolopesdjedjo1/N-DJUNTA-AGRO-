@@ -576,6 +576,8 @@ model OfficialAlert {
   audience String?
   notifiedCount Int @default(0)
   createdAt DateTime @default(now())
+  message String?
+  advice String?
   @@map("official_alerts")
 }
 
