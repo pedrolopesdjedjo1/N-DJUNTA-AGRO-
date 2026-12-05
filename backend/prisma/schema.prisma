@@ -1371,6 +1371,8 @@ model NgoBeneficiary {
   sector String?
   gender String?
   birthYear Int @default(0)
+  supportGiven String?
+  notes String?
   createdAt DateTime @default(now())
   @@map("ngo_beneficiaries")
 }
