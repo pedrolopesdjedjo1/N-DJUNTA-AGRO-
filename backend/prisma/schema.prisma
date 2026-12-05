@@ -898,6 +898,14 @@ model PublicService {
   ownerId String?
   statusNote String?
   createdAt DateTime @default(now())
+  description String?
+  requiredDocuments String[]
+  howToRequest String?
+  fee String?
+  processingTime String?
+  phone String?
+  email String?
+  website String?
   @@map("public_services")
 }
 
