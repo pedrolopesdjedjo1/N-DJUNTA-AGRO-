@@ -1600,16 +1600,16 @@ model TrainingMaterial {
 
 model TransporterIncident {
   id String @id @default(uuid())
-  status String @default("")
+  status String @default("ABERTO")
   kind String
   transporterId String
   adminNote String?
   handledBy String?
   description String
-  lat Float
-  lng Float
-  locationShared Boolean
-  deliveryId String
+  lat Float?
+  lng Float?
+  locationShared Boolean @default(false)
+  deliveryId String?
   resolvedAt DateTime?
   createdAt DateTime @default(now())
   @@map("transporter_incidents")
@@ -1828,5 +1828,15 @@ enum LearningCategory {
   FOTOGRAFIA
   PRECOS
   VENDAS
+  @@map("LearningCategory")
+}
+
+enum CommunityPostKind {
+  CONHECIMENTO
+  VENDA_COLETIVA
+  COMPRA_COLETIVA
+  PARTILHA_EQUIPAMENTO
+  EVENTO
+  AVISO
   @@map("CommunityPostKind")
 }
