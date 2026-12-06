@@ -1677,9 +1677,9 @@ model TransporterExpense {
   spentAt DateTime
   kind String
   amount Float
-  note String
-  deliveryId String
-  receiptUrl String
+  note String?
+  deliveryId String?
+  receiptUrl String?
   createdAt DateTime @default(now())
   @@map("transporter_expenses")
 }
@@ -1690,7 +1690,7 @@ model TransporterDocument {
   kind String
   name String
   url String
-  expiresAt DateTime
+  expiresAt DateTime?
   createdAt DateTime @default(now())
   @@map("transporter_documents")
 }
