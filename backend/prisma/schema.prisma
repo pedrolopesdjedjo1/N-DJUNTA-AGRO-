@@ -365,7 +365,7 @@ model AgentClient {
   origin String
   consentMode String
   consentAt DateTime?
-  notes String
+  notes String?
   endedAt DateTime?
   endedBy String?
   lastContactAt DateTime?
@@ -479,7 +479,7 @@ model AgentActivity {
   agentId String
   clientId String?
   kind String
-  message String
+  message String?
   relatedId String?
   isPrivate Boolean @default(false)
   createdAt DateTime @default(now())
