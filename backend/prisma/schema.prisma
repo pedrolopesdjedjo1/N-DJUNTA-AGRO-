@@ -1126,7 +1126,7 @@ model AgentNeed {
 model AgentTask {
   id String @id @default(uuid())
   agentId String?
-  status String @default("")
+  status String @default("PENDENTE")
   doneAt DateTime?
   title String?
   description String?
@@ -1828,15 +1828,5 @@ enum LearningCategory {
   FOTOGRAFIA
   PRECOS
   VENDAS
-  @@map("LearningCategory")
-}
-
-enum CommunityPostKind {
-  CONHECIMENTO
-  VENDA_COLETIVA
-  COMPRA_COLETIVA
-  PARTILHA_EQUIPAMENTO
-  EVENTO
-  AVISO
   @@map("CommunityPostKind")
 }
