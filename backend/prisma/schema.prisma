@@ -1078,7 +1078,7 @@ model SupportTicketState {
   ticketId String @unique
   status String
   updatedBy String
-  assignedTo String
+  assignedTo String?
   updatedAt DateTime @default(now()) @updatedAt
   @@map("support_ticket_states")
 }
@@ -1088,7 +1088,7 @@ model SupportReply {
   ticketId String
   authorId String
   message String
-  isInternal Boolean
+  isInternal Boolean @default(false)
   createdAt DateTime @default(now())
   @@map("support_replies")
 }
@@ -1579,8 +1579,8 @@ model PriceAlert {
 model SupportTicket {
   id String @id @default(uuid())
   userId String
-  status String @default("")
-  orderId String
+  status String @default("ABERTO")
+  orderId String?
   kind String
   subject String
   message String
