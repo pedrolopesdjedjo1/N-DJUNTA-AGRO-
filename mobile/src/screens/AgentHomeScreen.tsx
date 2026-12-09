@@ -51,7 +51,7 @@ const MENU: MenuItem[] = [
   ["💬", "Mensagens", "Conversations"],
   ["🔔", "Notificações", "Notifications"],
   ["🗺️", "Mapa", "AgentMap"],
-  ["🆘", "Suporte e chamados", "AgentSupport"],
+  ["🆘", "Suporte e chamados", "Support"],
   ["👤", "Meu perfil", "AgentProfile"],
   ["🛡️", "Segurança", "AgentSecurity"],
   ["⚙️", "Configurações", "Settings"],
