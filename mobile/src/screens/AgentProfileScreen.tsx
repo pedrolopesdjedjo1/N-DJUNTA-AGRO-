@@ -324,7 +324,7 @@ export default function AgentProfileScreen({ navigation }: any) {
         </Card>
 
         <View style={u.row}>
-          <Btn small kind="outline" label="🆘 Suporte e chamados" onPress={() => navigation.navigate("AgentSupport")} />
+          <Btn small kind="outline" label="🆘 Suporte e chamados" onPress={() => navigation.navigate("Support")} />
           <Btn small kind="outline" label="⚙️ Configurações" onPress={() => navigation.navigate("Settings")} />
           <Btn small kind="outline" label="🌐 Idioma" onPress={() => navigation.navigate("Language")} />
         </View>
