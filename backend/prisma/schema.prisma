@@ -1605,7 +1605,7 @@ model TransporterIncident {
   transporterId String
   adminNote String?
   handledBy String?
-  description String
+  description String @default("")
   lat Float?
   lng Float?
   locationShared Boolean @default(false)
