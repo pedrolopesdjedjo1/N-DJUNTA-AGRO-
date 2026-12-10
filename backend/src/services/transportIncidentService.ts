@@ -115,7 +115,16 @@ export async function createIncident(userId: string, role: string | undefined, i
   }
 
   const created = await prisma.transporterIncident.create({
-    data: { transporterId: userId, kind, description, lat: point?.lat ?? null, lng: point?.lng ?? null, locationShared: !!point, deliveryId },
+    data: {
+      transporterId: userId,
+      kind,
+      // CORREÇÃO: o campo é obrigatório, nunca enviar null
+      description: description ?? (kind === "SOS" ? "Pedido de SOS" : ""),
+      lat: point?.lat ?? null,
+      lng: point?.lng ?? null,
+      locationShared: !!point,
+      deliveryId,
+    },
   });
 
   // A avaria pode pôr o veículo como indisponível, se o transportador quiser
