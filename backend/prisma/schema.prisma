@@ -1187,6 +1187,9 @@ model Store {
   location String?
   openingHours String?
   categories String[] @default([])
+  farmType String?
+  cultivatedArea Float?
+  mainCrops String[] @default([])
   @@map("stores")
 }
 
