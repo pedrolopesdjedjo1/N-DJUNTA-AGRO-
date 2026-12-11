@@ -1385,11 +1385,11 @@ model SosAlert {
   status String @default("")
   userId String
   kind String
-  message String
-  lat Float
-  lng Float
-  locationText String
-  contactPhone String
+  message String?
+  lat Float?
+  lng Float?
+  locationText String?
+  contactPhone String?
   locationUpdatedAt DateTime?
   resolvedAt DateTime?
   handledById String?
