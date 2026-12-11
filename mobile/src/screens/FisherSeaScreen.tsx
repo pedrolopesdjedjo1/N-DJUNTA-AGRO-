@@ -173,6 +173,7 @@ export default function FisherSeaScreen({ navigation }: any) {
         ) : (
           zones.zones.map((z: any) => {
             const zl = z.level ? SEA_LEVEL[z.level] : null;
+            const selected = zone === z.id; // NOVO
             return (
               <Card key={z.id}>
                 <View style={u.between}>
@@ -188,7 +189,8 @@ export default function FisherSeaScreen({ navigation }: any) {
                   <Text style={u.muted}>Sem dados agora.</Text>
                 )}
                 <View style={u.row}>
-                  <Btn small label="Ver condições" onPress={() => setZone(z.id)} />
+                  {/* NOVO: o botão mostra ou esconde as condições aqui mesmo */}
+                  <Btn small label={selected ? "Ocultar condições" : "Ver condições"} onPress={() => setZone(selected ? "" : z.id)} />
                   <Btn
                     small
                     kind="outline"
@@ -196,6 +198,30 @@ export default function FisherSeaScreen({ navigation }: any) {
                     onPress={() => Linking.openURL(`https://www.google.com/maps?q=${z.lat},${z.lng}`)}
                   />
                 </View>
+
+                {/* NOVO: condições da zona escolhida, logo abaixo do cartão */}
+                {selected && d && level ? (
+                  <View style={{ marginTop: 10 }}>
+                    <Text style={{ fontSize: 18, fontWeight: "bold", color: level.color }}>
+                      {level.icon} {level.label}
+                    </Text>
+                    {d.assessment.reasons.map((r: string, index: number) => (
+                      <Text key={index} style={{ marginTop: 4 }}>
+                        • {r}
+                      </Text>
+                    ))}
+                    <Text style={[u.strong, { marginTop: 8 }]}>{d.assessment.advice}</Text>
+                    <Text style={{ marginTop: 8 }}>🌊 Ondas agora: {val(d.current.waveHeight, " m")} · vindas de {d.current.waveFrom ?? "—"}</Text>
+                    <Text style={{ marginTop: 2 }}>💨 Vento: {val(d.current.wind, " km/h")} · rajadas {val(d.current.gust, " km/h")}</Text>
+                    <Text style={{ marginTop: 2 }}>🌡️ Água: {val(d.current.seaTemperature, " °C")}</Text>
+                    {d.next12h.maxWave !== null || d.next12h.maxWind !== null ? (
+                      <Text style={[u.muted, { marginTop: 6 }]}>
+                        Próximas 12 h: ondas até {val(d.next12h.maxWave, " m")} · vento até {val(d.next12h.maxWind, " km/h")} · rajadas até {val(d.next12h.maxGust, " km/h")}
+                      </Text>
+                    ) : null}
+                    <Text style={[u.muted, { marginTop: 6 }]}>Maré e previsão de 7 dias estão no topo desta página.</Text>
+                  </View>
+                ) : null}
               </Card>
             );
           })
