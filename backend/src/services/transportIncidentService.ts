@@ -16,6 +16,20 @@ function shortId(id: any): string {
   return `#${String(id ?? "").slice(-6).toUpperCase()}`;
 }
 
+// CORREÇÃO CONTACTOS: a coluna é texto, por isso a lista é guardada como JSON
+function parseContacts(raw: any): { name: string; phone: string }[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      const value = JSON.parse(raw);
+      return Array.isArray(value) ? value : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 async function adminIdsWith(perm: string): Promise<string[]> {
   const admins = await prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { id: true } });
   const snaps = await Promise.all(admins.map((a) => loadAdmin(a.id)));
@@ -50,7 +64,7 @@ function shape(i: any) {
 export async function getEmergencyContacts(userId: string, role: string | undefined) {
   assertTransporter(role);
   const profile = await ensureProfile(userId);
-  return { contacts: ((profile as any).emergencyContacts ?? []) as { name: string; phone: string }[] };
+  return { contacts: parseContacts((profile as any).emergencyContacts) };
 }
 
 export async function saveEmergencyContacts(userId: string, role: string | undefined, input: any) {
@@ -72,7 +86,8 @@ export async function saveEmergencyContacts(userId: string, role: string | undef
     return { name, phone };
   });
 
-  await prisma.transporterProfile.update({ where: { userId }, data: { emergencyContacts: contacts as any } });
+  // CORREÇÃO CONTACTOS: guardar como texto JSON
+  await prisma.transporterProfile.update({ where: { userId }, data: { emergencyContacts: JSON.stringify(contacts) } });
   return { contacts };
 }
 
@@ -171,7 +186,8 @@ export async function createIncident(userId: string, role: string | undefined, i
     }
   }
 
-  const contacts = ((profile as any).emergencyContacts ?? []) as { name: string; phone: string }[];
+  // CORREÇÃO CONTACTOS: ler a lista guardada como texto
+  const contacts = parseContacts((profile as any).emergencyContacts);
   return {
     incident: shape(created),
     contacts,
