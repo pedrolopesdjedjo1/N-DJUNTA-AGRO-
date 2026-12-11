@@ -2,7 +2,7 @@ import { prisma } from "../lib/prisma";
 import { PUBLICATION_KINDS, values } from "../lib/ngoCatalog";
 import { GOV_PUBLICATION_KINDS } from "../lib/govCatalog";
 import { orgInfo } from "../lib/ngoOrgInfo";
-import { findRegion } from "../lib/ngoRegions";
+import { findRegion, REGIONS } from "../lib/ngoRegions";
 import { notifyMany, usersInRegions } from "../lib/regionAudience";
 import { assertNgo } from "./organizationService";
 
@@ -13,6 +13,8 @@ const MAX_IMAGES = 10;
 const PAGE_SIZE = 20;
 const MAX_REGION_BROADCASTS_PER_DAY = 3;
 const MAX_REGION_AUDIENCE = 3000;
+const MAX_ALL_REGIONS_AUDIENCE = 10000; // limite quando o aviso vai a todas as regiões
+const ALL_REGIONS = "ALL";
 
 function clean(value: any, max: number): string | null {
   return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
@@ -28,6 +30,11 @@ function validStorageUrl(url: any): boolean {
 
 function isGovRole(role?: string): boolean {
   return role === "GOVERNO" || role === "ADMIN";
+}
+
+// NOVO: quem pode avisar a população (instituições públicas, admin e ONG)
+function canBroadcast(role?: string): boolean {
+  return isGovRole(role) || role === "ONG";
 }
 
 async function readPublication(userId: string, role: string | undefined, input: any, existing?: any) {
@@ -156,23 +163,32 @@ async function notifyAudience(publication: any) {
   });
 }
 
-// Prepara o aviso a toda a população de uma região (só instituições públicas)
+// Prepara o aviso a toda a população de uma região, ou de todas as regiões
+// input.notifyAllRegions === true avisa todas as regiões da Guiné-Bissau
 async function prepareRegionBroadcast(
   userId: string,
   role: string | undefined,
-  wanted: any,
+  input: any,
   region: string | null,
   alreadyDone: boolean
 ): Promise<string | null> {
-  if (wanted !== true || alreadyDone) return null;
+  const wantsAll = input?.notifyAllRegions === true;
+  const wantsOne = input?.notifyRegion === true;
+  if ((!wantsAll && !wantsOne) || alreadyDone) return null;
 
-  if (!isGovRole(role)) {
-    throw new Error("Só as instituições públicas podem avisar toda a população de uma região.");
+  // NOVO: as ONG também podem avisar a população
+  if (!canBroadcast(role)) {
+    throw new Error("Só as instituições públicas e as ONG podem avisar a população.");
   }
 
-  const key = findRegion(region)?.key ?? null;
-  if (!key) {
-    throw new Error("Escolha uma região reconhecida (ex: Bafatá) para avisar a população dessa região.");
+  let key: string | null;
+  if (wantsAll) {
+    key = ALL_REGIONS;
+  } else {
+    key = findRegion(region)?.key ?? null;
+    if (!key) {
+      throw new Error("Escolha uma região reconhecida (ex: Bafatá) para avisar a população dessa região.");
+    }
   }
 
   const today = await prisma.publication.count({
@@ -186,8 +202,12 @@ async function prepareRegionBroadcast(
 }
 
 async function broadcastRegion(publication: any, regionKey: string): Promise<number> {
+  // "ALL" junta todas as regiões da lista oficial
+  const isAll = regionKey === ALL_REGIONS;
+  const keys = isAll ? REGIONS.map((r) => r.key) : [regionKey];
+
   const [ids, orgs] = await Promise.all([
-    usersInRegions([regionKey], { excludeId: publication.ownerId, limit: MAX_REGION_AUDIENCE }),
+    usersInRegions(keys, { excludeId: publication.ownerId, limit: isAll ? MAX_ALL_REGIONS_AUDIENCE : MAX_REGION_AUDIENCE }),
     orgInfo([publication.ownerId]),
   ]);
 
@@ -272,7 +292,7 @@ export async function createPublication(userId: string, role: string | undefined
   const isPublished = data.isPublished ?? true;
 
   const regionKey = isPublished
-    ? await prepareRegionBroadcast(userId, role, input?.notifyRegion, data.region ?? null, false)
+    ? await prepareRegionBroadcast(userId, role, input, data.region ?? null, false)
     : null;
 
   const created = await prisma.publication.create({ data: { ownerId: userId, ...data, isPublished } });
@@ -301,7 +321,7 @@ export async function updatePublication(userId: string, role: string | undefined
   const finalRegion: string | null = data.region !== undefined ? data.region : found.region;
 
   const regionKey = finalPublished
-    ? await prepareRegionBroadcast(userId, role, input?.notifyRegion, finalRegion, found.notifiedRegion)
+    ? await prepareRegionBroadcast(userId, role, input, finalRegion, found.notifiedRegion)
     : null;
 
   if (Object.keys(data).length === 0 && !regionKey) {
