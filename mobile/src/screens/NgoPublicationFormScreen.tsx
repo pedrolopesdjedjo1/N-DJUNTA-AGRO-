@@ -34,6 +34,8 @@ export default function NgoPublicationFormScreen({ navigation, route }: any) {
   const catalog = useNgoCatalog();
   const gov = useGovCatalog();
   const isGov = user?.role === "GOVERNO" || user?.role === "ADMIN";
+  // NOVO: as ONG também podem avisar a população
+  const canNotify = isGov || user?.role === "ONG";
 
   const [kind, setKind] = useState<string>(editing?.kind ?? route?.params?.kind ?? (isGov ? "COMUNICADO" : "NOTICIA"));
   const [title, setTitle] = useState<string>(editing?.title ?? route?.params?.title ?? "");
@@ -49,6 +51,7 @@ export default function NgoPublicationFormScreen({ navigation, route }: any) {
   const [communityName, setCommunityName] = useState<string>(editing?.communityName ?? "");
   const [isPublished, setIsPublished] = useState<boolean>(editing ? !!editing.isPublished : true);
   const [notifyRegion, setNotifyRegion] = useState(false);
+  const [notifyAll, setNotifyAll] = useState(false); // NOVO: avisar todas as regiões
   const [regions, setRegions] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -115,8 +118,9 @@ export default function NgoPublicationFormScreen({ navigation, route }: any) {
       Alert.alert("Atenção", "O endereço do vídeo deve começar por https://");
       return false;
     }
-    if (isGov && isPublished && notifyRegion && !region.trim()) {
-      Alert.alert("Atenção", "Escolha a região para avisar a população dessa região.");
+    // NOVO: com "todas as regiões" não é preciso escolher uma região
+    if (canNotify && isPublished && notifyRegion && !notifyAll && !region.trim()) {
+      Alert.alert("Atenção", "Escolha a região para avisar a população dessa região, ou ligue \"Todas as regiões\".");
       return false;
     }
     return true;
@@ -141,18 +145,22 @@ export default function NgoPublicationFormScreen({ navigation, route }: any) {
         communityName: communityName.trim(),
         isPublished,
       };
-      if (isGov && isPublished && notifyRegion && !alreadyNotified) payload.notifyRegion = true;
+      // NOVO: todas as regiões, ou só a região escolhida
+      if (canNotify && isPublished && notifyRegion && !alreadyNotified) {
+        if (notifyAll) payload.notifyAllRegions = true;
+        else payload.notifyRegion = true;
+      }
 
       if (editing) {
         const updated: any = await updatePublication(editing.id, payload);
         const sent = updated?.notifiedRegion ?? 0;
-        Alert.alert("Pronto", sent > 0 ? `Publicação atualizada. ${sent} pessoa(s) da região avisada(s).` : "Publicação atualizada.");
+        Alert.alert("Pronto", sent > 0 ? `Publicação atualizada. ${sent} pessoa(s) avisada(s).` : "Publicação atualizada.");
         navigation.goBack();
       } else {
         const created: any = await createPublication(payload);
         const sent = created?.notifiedRegion ?? 0;
         if (isPublished) {
-          Alert.alert("Publicada", sent > 0 ? `${sent} pessoa(s) da região avisada(s).` : "As pessoas que seguem a instituição foram avisadas.");
+          Alert.alert("Publicada", sent > 0 ? `${sent} pessoa(s) avisada(s).` : "As pessoas que seguem a instituição foram avisadas.");
         }
         if (created?.id && navigation.replace) navigation.replace("NgoPublication", { id: created.id });
         else navigation.goBack();
@@ -167,15 +175,14 @@ export default function NgoPublicationFormScreen({ navigation, route }: any) {
   function save() {
     if (!validate()) return;
 
-    if (isGov && isPublished && notifyRegion && !alreadyNotified) {
-      Alert.alert(
-        "Avisar a população",
-        `Todas as pessoas da região "${region.trim()}" (até 3000) recebem uma notificação com esta publicação. Publicar e avisar?`,
-        [
-          { text: "Não", style: "cancel" },
-          { text: "Publicar e avisar", onPress: perform },
-        ]
-      );
+    if (canNotify && isPublished && notifyRegion && !alreadyNotified) {
+      const message = notifyAll
+        ? "Todas as pessoas de todas as regiões da Guiné-Bissau (até 10000) recebem uma notificação com esta publicação. Publicar e avisar?"
+        : `Todas as pessoas da região "${region.trim()}" (até 3000) recebem uma notificação com esta publicação. Publicar e avisar?`;
+      Alert.alert("Avisar a população", message, [
+        { text: "Não", style: "cancel" },
+        { text: "Publicar e avisar", onPress: perform },
+      ]);
       return;
     }
     perform();
@@ -278,27 +285,49 @@ export default function NgoPublicationFormScreen({ navigation, route }: any) {
         </View>
       </Card>
 
-      {isGov && isPublished ? (
+      {canNotify && isPublished ? (
         <Card>
           {alreadyNotified ? (
             <>
-              <Text style={u.strong}>🔔 A população da região já foi avisada</Text>
+              <Text style={u.strong}>🔔 A população já foi avisada</Text>
               <Text style={u.muted}>Cada publicação só avisa a população uma vez.</Text>
             </>
           ) : (
-            <View style={u.between}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={u.strong}>Avisar toda a população da região</Text>
-                <Text style={u.muted}>
-                  {notifyRegion
-                    ? region.trim()
-                      ? `Todas as pessoas de ${region.trim()} (até 3000) recebem uma notificação.`
-                      : "Escolha a região acima."
-                    : "Desligado: só quem segue a instituição é avisado. Limite de 3 avisos por dia."}
-                </Text>
+            <>
+              <View style={u.between}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={u.strong}>Avisar toda a população da região</Text>
+                  <Text style={u.muted}>
+                    {notifyRegion
+                      ? notifyAll
+                        ? "Todas as pessoas de todas as regiões (até 10000) recebem uma notificação."
+                        : region.trim()
+                        ? `Todas as pessoas de ${region.trim()} (até 3000) recebem uma notificação.`
+                        : "Escolha a região acima."
+                      : "Desligado: só quem segue a instituição é avisado. Limite de 3 avisos por dia."}
+                  </Text>
+                </View>
+                <Switch
+                  value={notifyRegion}
+                  onValueChange={(v) => {
+                    setNotifyRegion(v);
+                    if (!v) setNotifyAll(false);
+                  }}
+                  trackColor={{ true: colors.primary, false: "#BDBDBD" }}
+                />
               </View>
-              <Switch value={notifyRegion} onValueChange={setNotifyRegion} trackColor={{ true: colors.primary, false: "#BDBDBD" }} />
-            </View>
+
+              {/* NOVO: avisar todas as regiões de uma vez */}
+              {notifyRegion ? (
+                <View style={[u.between, { marginTop: 12 }]}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={u.strong}>Todas as regiões da Guiné-Bissau</Text>
+                    <Text style={u.muted}>Avisa todo o país de uma só vez, sem escolher região.</Text>
+                  </View>
+                  <Switch value={notifyAll} onValueChange={setNotifyAll} trackColor={{ true: colors.primary, false: "#BDBDBD" }} />
+                </View>
+              ) : null}
+            </>
           )}
         </Card>
       ) : null}
