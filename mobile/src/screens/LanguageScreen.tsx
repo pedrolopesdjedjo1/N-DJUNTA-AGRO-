@@ -7,7 +7,7 @@ import { colors } from "../theme/colors";
 
 const DETALHES: Record<string, { sigla: string; descricao: string }> = {
   pt: { sigla: "PT", descricao: "Língua oficial da Guiné-Bissau" },
-  crl: { sigla: "KR", descricao: "Língua de todos os dias" },
+  en: { sigla: "EN", descricao: "English" },
   fr: { sigla: "FR", descricao: "Langue de la région" },
 };
 
@@ -25,7 +25,7 @@ export default function LanguageScreen({ navigation }: any) {
           <Ionicons name="language" size={30} color={colors.primaryDark} />
         </View>
         <Text style={s.heroTitle}>{t("chooseLanguage")}</Text>
-        <Text style={s.heroSub}>Português · Kriol · Français</Text>
+        <Text style={s.heroSub}>Português · English · Français</Text>
       </View>
 
       {LANGUAGES.map((item) => {
@@ -58,9 +58,7 @@ export default function LanguageScreen({ navigation }: any) {
         <Text style={s.doneText}>OK</Text>
       </TouchableOpacity>
 
-      <Text style={s.note}>
-        A escolha fica guardada neste aparelho. Os textos em Kriol ainda precisam de revisão por um falante nativo.
-      </Text>
+      <Text style={s.note}>A escolha fica guardada neste aparelho.</Text>
     </ScrollView>
   );
 }
