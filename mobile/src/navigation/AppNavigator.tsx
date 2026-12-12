@@ -1086,7 +1086,7 @@ export default function AppNavigator() {
     <AparenciaProvider>
       <NavigationContainer>
         <Stack.Navigator
-          initialRouteName={user ? "Area" : "Login"}
+          initialRouteName={user ? "Area" : "Register"}
           screenOptions={{ headerShown: false, ...cabecalho }}
         >
           {user ? (
