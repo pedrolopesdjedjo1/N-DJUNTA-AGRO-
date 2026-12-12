@@ -40,7 +40,7 @@ const FALLBACK: Record<string, Record<string, string>> = {
   },
   kr: {
     role_ARTESANATO: "Artizanatu",
-    clientHint: "Bu misti so kumpra? Skodja Kumpradur. Kualker pesoa pode ten kunta.",
+    clientHint: "Bu misti so kumpra? kuji Kumpradur. Kualker pesoa pode tene konta.",
   },
   fr: {
     role_ARTESANATO: "Artisanat",
