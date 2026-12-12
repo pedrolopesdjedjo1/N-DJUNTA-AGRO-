@@ -17,9 +17,11 @@ export type { Lang };
 
 const STORAGE_KEY = "@nodjuntaagro:language";
 
+// Línguas: português (pt), inglês (en) e francês (fr).
+// Quem tinha o crioulo guardado passa a ver português.
 function normalize(code: any): Lang {
   const c = String(code ?? "").toLowerCase().trim();
-  if (c === "kr" || c === "crl" || c === "kriol" || c === "cv") return "crl";
+  if (c === "en" || c === "en-us" || c === "en-gb" || c === "english" || c === "inglês" || c === "ingles") return "en";
   if (c === "fr" || c === "fr-fr" || c === "francais" || c === "français") return "fr";
   return "pt";
 }
