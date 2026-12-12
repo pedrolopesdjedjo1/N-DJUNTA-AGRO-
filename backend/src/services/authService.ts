@@ -7,6 +7,10 @@ const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 const INTERNAL_EMAIL_DOMAIN = "@phone.nodjunta.gb";
 
+// Perfis que NÃO podem ser escolhidos no cadastro público.
+// Só o Administrador cria contas de Governo, ONG e Admin.
+const BLOCKED_PUBLIC_ROLES = ["ADMIN", "GOVERNO", "ONG"];
+
 export class AuthError extends Error {
   status: number;
   constructor(message: string, status = 400) {
@@ -69,11 +73,18 @@ export async function registerUser(data: RegisterInput) {
   }
 
   const validRoles = Object.values(UserRole) as string[];
-  if (!validRoles.includes(String(data.role))) {
+
+  // O app envia ARTESANATO; no banco o perfil chama-se ARTESAO
+  let roleName = String(data.role);
+  if (roleName === "ARTESANATO" && validRoles.includes("ARTESAO")) {
+    roleName = "ARTESAO";
+  }
+
+  if (!validRoles.includes(roleName)) {
     throw new AuthError("Perfil inválido.");
   }
-  if (String(data.role) === "ADMIN") {
-    throw new AuthError("Este perfil não pode ser escolhido no cadastro.");
+  if (BLOCKED_PUBLIC_ROLES.includes(roleName)) {
+    throw new AuthError("Este perfil não pode ser escolhido no cadastro.", 403);
   }
 
   const existingPhone = await prisma.user.findFirst({
@@ -101,7 +112,7 @@ export async function registerUser(data: RegisterInput) {
       email,
       phone,
       password: hashedPassword,
-      role: data.role,
+      role: roleName as UserRole,
       location: data.location,
     },
   });
