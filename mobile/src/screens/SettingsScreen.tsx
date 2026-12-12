@@ -3,24 +3,104 @@ import { View, Text, Switch, Alert } from "react-native";
 import { Page, Title, SubTitle, Card, Btn, Field, useLoader, u } from "../components/ui";
 import { getSettings, updateSettings, changePassword, changePhone } from "../api/account";
 import { getApiErrorMessage } from "../api/errorMessage";
+import { useLanguage } from "../context/LanguageContext";
 import { colors } from "../theme/colors";
 
-const FLAGS: [string, string][] = [
-  ["notifyOrders", "Novos pedidos"],
-  ["notifyMessages", "Mensagens"],
-  ["notifyPayments", "Pagamentos"],
-  ["notifyDeliveries", "Entregas"],
-  ["notifyEvents", "Eventos"],
-  ["notifyOpportunities", "Oportunidades"],
+// Cada texto: [Português, English, Français]
+const T: Record<string, [string, string, string]> = {
+  title: ["⚙️ Configurações", "⚙️ Settings", "⚙️ Paramètres"],
+  security: ["🔒 Segurança", "🔒 Security", "🔒 Sécurité"],
+  changePass: ["Alterar senha", "Change password", "Changer le mot de passe"],
+  currentPass: ["Senha atual", "Current password", "Mot de passe actuel"],
+  newPass: ["Senha nova", "New password", "Nouveau mot de passe"],
+  newPassPin: ["Senha nova (4 a 6 números)", "New password (4 to 6 digits)", "Nouveau code (4 à 6 chiffres)"],
+  repeatPass: ["Repita a senha nova", "Repeat the new password", "Répétez le nouveau mot de passe"],
+  saving: ["A guardar...", "Saving...", "Enregistrement..."],
+  phone: ["📞 Telefone", "📞 Phone", "📞 Téléphone"],
+  currentNumber: ["Número atual", "Current number", "Numéro actuel"],
+  newNumber: ["Novo número", "New number", "Nouveau numéro"],
+  yourPass: ["A sua senha", "Your password", "Votre mot de passe"],
+  changeNumber: ["Alterar número", "Change number", "Changer le numéro"],
+  notifications: ["🔔 Notificações", "🔔 Notifications", "🔔 Notifications"],
+  notifyOrders: ["Novos pedidos", "New orders", "Nouvelles commandes"],
+  notifyMessages: ["Mensagens", "Messages", "Messages"],
+  notifyPayments: ["Pagamentos", "Payments", "Paiements"],
+  notifyDeliveries: ["Entregas", "Deliveries", "Livraisons"],
+  notifyEvents: ["Eventos", "Events", "Événements"],
+  notifyOpportunities: ["Oportunidades", "Opportunities", "Opportunités"],
+  location: ["📍 Localização", "📍 Location", "📍 Localisation"],
+  whereAreYou: ["Onde você está", "Where you are", "Où vous êtes"],
+  example: ["Ex: Bissau", "E.g.: Bissau", "Ex : Bissau"],
+  saveLocation: ["Guardar localização", "Save location", "Enregistrer la localisation"],
+  language: ["🌐 Idioma", "🌐 Language", "🌐 Langue"],
+  changeLanguage: ["Mudar idioma", "Change language", "Changer de langue"],
+  privacyHelp: ["🛡️ Privacidade, termos e ajuda", "🛡️ Privacy, terms and help", "🛡️ Confidentialité, conditions et aide"],
+  privacy: ["Privacidade", "Privacy", "Confidentialité"],
+  terms: ["Termos e condições", "Terms and conditions", "Conditions d'utilisation"],
+  help: ["🆘 Ajuda", "🆘 Help", "🆘 Aide"],
+  error: ["Erro", "Error", "Erreur"],
+  attention: ["Atenção", "Attention", "Attention"],
+  done: ["Pronto", "Done", "Terminé"],
+  errSave: ["Não foi possível guardar.", "Could not save.", "Impossible d'enregistrer."],
+  locSaved: ["Localização guardada.", "Location saved.", "Localisation enregistrée."],
+  fillPass: [
+    "Preencha a senha atual e a nova senha.",
+    "Fill in the current password and the new password.",
+    "Saisissez le mot de passe actuel et le nouveau.",
+  ],
+  passMismatch: [
+    "As senhas novas não são iguais.",
+    "The new passwords do not match.",
+    "Les nouveaux mots de passe ne correspondent pas.",
+  ],
+  passChanged: ["Senha alterada.", "Password changed.", "Mot de passe modifié."],
+  errPass: [
+    "Não foi possível alterar a senha.",
+    "Could not change the password.",
+    "Impossible de changer le mot de passe.",
+  ],
+  fillPhone: [
+    "Preencha o novo número e a senha.",
+    "Fill in the new number and the password.",
+    "Saisissez le nouveau numéro et le mot de passe.",
+  ],
+  phoneChanged: [
+    "Número alterado para {n}. Na próxima vez, entre com o número novo.",
+    "Number changed to {n}. Next time, log in with the new number.",
+    "Numéro changé en {n}. La prochaine fois, connectez-vous avec le nouveau numéro.",
+  ],
+  errPhone: [
+    "Não foi possível alterar o número.",
+    "Could not change the number.",
+    "Impossible de changer le numéro.",
+  ],
+  privacyText: [
+    "Guardamos o seu nome, telefone, localização e as fotos e vídeos que publica, só para o funcionamento do NÔDJUNTA AGRO. O seu telefone pode aparecer a compradores e vendedores com quem negocia. Nunca partilhe a sua senha com ninguém.",
+    "We keep your name, phone, location and the photos and videos you publish, only for NÔDJUNTA AGRO to work. Your phone may be shown to the buyers and sellers you trade with. Never share your password with anyone.",
+    "Nous conservons votre nom, votre téléphone, votre localisation ainsi que les photos et vidéos que vous publiez, uniquement pour le fonctionnement de NÔDJUNTA AGRO. Votre téléphone peut apparaître aux acheteurs et vendeurs avec qui vous négociez. Ne partagez jamais votre mot de passe.",
+  ],
+  termsText: [
+    "Ao usar o NÔDJUNTA AGRO você aceita: publicar apenas produtos permitidos e reais; tratar com respeito compradores, vendedores e transportadores; cumprir os pedidos aceites; não usar a plataforma para fraude. Contas com denúncias confirmadas podem ser suspensas. Em caso de dúvida, fale com o suporte.",
+    "By using NÔDJUNTA AGRO you agree to: publish only allowed and real products; treat buyers, sellers and transporters with respect; fulfil accepted orders; not use the platform for fraud. Accounts with confirmed reports may be suspended. If in doubt, contact support.",
+    "En utilisant NÔDJUNTA AGRO vous acceptez : de publier uniquement des produits autorisés et réels ; de traiter avec respect les acheteurs, vendeurs et transporteurs ; d'honorer les commandes acceptées ; de ne pas utiliser la plateforme pour des fraudes. Les comptes avec des signalements confirmés peuvent être suspendus. En cas de doute, contactez l'assistance.",
+  ],
+};
+
+const FLAG_KEYS = [
+  "notifyOrders",
+  "notifyMessages",
+  "notifyPayments",
+  "notifyDeliveries",
+  "notifyEvents",
+  "notifyOpportunities",
 ];
 
-const PRIVACY =
-  "Guardamos o seu nome, telefone, localização e as fotos e vídeos que publica, só para o funcionamento do NÔDJUNTA AGRO. O seu telefone pode aparecer a compradores e vendedores com quem negocia. Nunca partilhe a sua senha com ninguém.";
-
-const TERMS =
-  "Ao usar o NÔDJUNTA AGRO você aceita: publicar apenas produtos permitidos e reais; tratar com respeito compradores, vendedores e transportadores; cumprir os pedidos aceites; não usar a plataforma para fraude. Contas com denúncias confirmadas podem ser suspensas. Em caso de dúvida, fale com o suporte.";
-
 export default function SettingsScreen({ navigation }: any) {
+  const { language } = useLanguage();
+  const lang = String(language || "").toLowerCase();
+  const idx = lang.startsWith("fr") ? 2 : lang.startsWith("en") ? 1 : 0;
+  const t = (key: string) => (T[key] ? T[key][idx] : key);
+
   const loader = useLoader(getSettings, null as any);
   const settings: any = loader.data;
 
@@ -54,7 +134,7 @@ export default function SettingsScreen({ navigation }: any) {
       await updateSettings({ [key]: value });
     } catch (e) {
       setFlags(before);
-      Alert.alert("Erro", getApiErrorMessage(e, "Não foi possível guardar."));
+      Alert.alert(t("error"), getApiErrorMessage(e, t("errSave")));
     }
   }
 
@@ -62,9 +142,9 @@ export default function SettingsScreen({ navigation }: any) {
     setBusy("location");
     try {
       await updateSettings({ location: location.trim() });
-      Alert.alert("Pronto", "Localização guardada.");
+      Alert.alert(t("done"), t("locSaved"));
     } catch (e) {
-      Alert.alert("Erro", getApiErrorMessage(e, "Não foi possível guardar."));
+      Alert.alert(t("error"), getApiErrorMessage(e, t("errSave")));
     } finally {
       setBusy("");
     }
@@ -72,11 +152,11 @@ export default function SettingsScreen({ navigation }: any) {
 
   async function savePassword() {
     if (!currentPassword || !newPassword) {
-      Alert.alert("Atenção", "Preencha a senha atual e a nova senha.");
+      Alert.alert(t("attention"), t("fillPass"));
       return;
     }
     if (newPassword !== repeatPassword) {
-      Alert.alert("Atenção", "As senhas novas não são iguais.");
+      Alert.alert(t("attention"), t("passMismatch"));
       return;
     }
     setBusy("password");
@@ -85,9 +165,9 @@ export default function SettingsScreen({ navigation }: any) {
       setCurrentPassword("");
       setNewPassword("");
       setRepeatPassword("");
-      Alert.alert("Pronto", "Senha alterada.");
+      Alert.alert(t("done"), t("passChanged"));
     } catch (e) {
-      Alert.alert("Erro", getApiErrorMessage(e, "Não foi possível alterar a senha."));
+      Alert.alert(t("error"), getApiErrorMessage(e, t("errPass")));
     } finally {
       setBusy("");
     }
@@ -95,7 +175,7 @@ export default function SettingsScreen({ navigation }: any) {
 
   async function savePhone() {
     if (!newPhone.trim() || !phonePassword) {
-      Alert.alert("Atenção", "Preencha o novo número e a senha.");
+      Alert.alert(t("attention"), t("fillPhone"));
       return;
     }
     setBusy("phone");
@@ -103,10 +183,10 @@ export default function SettingsScreen({ navigation }: any) {
       const result = await changePhone(newPhone.trim(), phonePassword);
       setNewPhone("");
       setPhonePassword("");
-      Alert.alert("Pronto", `Número alterado para ${result.phone}. Na próxima vez, entre com o número novo.`);
+      Alert.alert(t("done"), t("phoneChanged").replace("{n}", String(result.phone)));
       loader.reload();
     } catch (e) {
-      Alert.alert("Erro", getApiErrorMessage(e, "Não foi possível alterar o número."));
+      Alert.alert(t("error"), getApiErrorMessage(e, t("errPhone")));
     } finally {
       setBusy("");
     }
@@ -114,54 +194,56 @@ export default function SettingsScreen({ navigation }: any) {
 
   return (
     <Page loader={loader}>
-      <Title>⚙️ Configurações</Title>
+      <Title>{t("title")}</Title>
 
-      <SubTitle>🔒 Segurança</SubTitle>
+      <SubTitle>{t("security")}</SubTitle>
       <Card>
-        <Text style={u.strong}>Alterar senha</Text>
+        <Text style={u.strong}>{t("changePass")}</Text>
         <Field
-          label="Senha atual"
+          label={t("currentPass")}
           value={currentPassword}
           onChangeText={(v) => setCurrentPassword(phoneUser ? digits(v) : v)}
           secureTextEntry
           keyboardType={phoneUser ? "number-pad" : "default"}
         />
         <Field
-          label={phoneUser ? "Senha nova (4 a 6 números)" : "Senha nova"}
+          label={phoneUser ? t("newPassPin") : t("newPass")}
           value={newPassword}
           onChangeText={(v) => setNewPassword(phoneUser ? digits(v) : v)}
           secureTextEntry
           keyboardType={phoneUser ? "number-pad" : "default"}
         />
         <Field
-          label="Repita a senha nova"
+          label={t("repeatPass")}
           value={repeatPassword}
           onChangeText={(v) => setRepeatPassword(phoneUser ? digits(v) : v)}
           secureTextEntry
           keyboardType={phoneUser ? "number-pad" : "default"}
         />
-        <Btn label={busy === "password" ? "A guardar..." : "Alterar senha"} onPress={savePassword} disabled={busy !== ""} />
+        <Btn label={busy === "password" ? t("saving") : t("changePass")} onPress={savePassword} disabled={busy !== ""} />
       </Card>
 
-      <SubTitle>📞 Telefone</SubTitle>
+      <SubTitle>{t("phone")}</SubTitle>
       <Card>
-        <Text style={u.muted}>Número atual: {settings?.user?.phone || "—"}</Text>
-        <Field label="Novo número" value={newPhone} onChangeText={setNewPhone} keyboardType="phone-pad" />
+        <Text style={u.muted}>
+          {t("currentNumber")}: {settings?.user?.phone || "—"}
+        </Text>
+        <Field label={t("newNumber")} value={newPhone} onChangeText={setNewPhone} keyboardType="phone-pad" />
         <Field
-          label="A sua senha"
+          label={t("yourPass")}
           value={phonePassword}
           onChangeText={(v) => setPhonePassword(phoneUser ? digits(v) : v)}
           secureTextEntry
           keyboardType={phoneUser ? "number-pad" : "default"}
         />
-        <Btn label={busy === "phone" ? "A guardar..." : "Alterar número"} onPress={savePhone} disabled={busy !== ""} />
+        <Btn label={busy === "phone" ? t("saving") : t("changeNumber")} onPress={savePhone} disabled={busy !== ""} />
       </Card>
 
-      <SubTitle>🔔 Notificações</SubTitle>
+      <SubTitle>{t("notifications")}</SubTitle>
       <Card>
-        {FLAGS.map(([key, label]) => (
+        {FLAG_KEYS.map((key) => (
           <View key={key} style={[u.between, { paddingVertical: 6 }]}>
-            <Text style={u.strong}>{label}</Text>
+            <Text style={u.strong}>{t(key)}</Text>
             <Switch
               value={flags[key] !== false}
               onValueChange={(v) => toggleFlag(key, v)}
@@ -171,24 +253,24 @@ export default function SettingsScreen({ navigation }: any) {
         ))}
       </Card>
 
-      <SubTitle>📍 Localização</SubTitle>
+      <SubTitle>{t("location")}</SubTitle>
       <Card>
-        <Field label="Onde você está" value={location} onChangeText={setLocation} placeholder="Ex: Bissau" />
-        <Btn label={busy === "location" ? "A guardar..." : "Guardar localização"} onPress={saveLocation} disabled={busy !== ""} />
+        <Field label={t("whereAreYou")} value={location} onChangeText={setLocation} placeholder={t("example")} />
+        <Btn label={busy === "location" ? t("saving") : t("saveLocation")} onPress={saveLocation} disabled={busy !== ""} />
       </Card>
 
-      <SubTitle>🌐 Idioma</SubTitle>
-      <Btn kind="outline" label="Mudar idioma" onPress={() => navigation.navigate("Language")} />
+      <SubTitle>{t("language")}</SubTitle>
+      <Btn kind="outline" label={t("changeLanguage")} onPress={() => navigation.navigate("Language")} />
 
-      <SubTitle>🛡️ Privacidade, termos e ajuda</SubTitle>
+      <SubTitle>{t("privacyHelp")}</SubTitle>
       <Card>
         <View style={u.row}>
-          <Btn small kind="outline" label="Privacidade" onPress={() => setShowText(showText === "privacy" ? "" : "privacy")} />
-          <Btn small kind="outline" label="Termos e condições" onPress={() => setShowText(showText === "terms" ? "" : "terms")} />
-          <Btn small kind="outline" label="🆘 Ajuda" onPress={() => navigation.navigate("Help")} />
+          <Btn small kind="outline" label={t("privacy")} onPress={() => setShowText(showText === "privacy" ? "" : "privacy")} />
+          <Btn small kind="outline" label={t("terms")} onPress={() => setShowText(showText === "terms" ? "" : "terms")} />
+          <Btn small kind="outline" label={t("help")} onPress={() => navigation.navigate("Help")} />
         </View>
-        {showText === "privacy" ? <Text style={{ marginTop: 10, lineHeight: 21 }}>{PRIVACY}</Text> : null}
-        {showText === "terms" ? <Text style={{ marginTop: 10, lineHeight: 21 }}>{TERMS}</Text> : null}
+        {showText === "privacy" ? <Text style={{ marginTop: 10, lineHeight: 21 }}>{t("privacyText")}</Text> : null}
+        {showText === "terms" ? <Text style={{ marginTop: 10, lineHeight: 21 }}>{t("termsText")}</Text> : null}
       </Card>
     </Page>
   );
