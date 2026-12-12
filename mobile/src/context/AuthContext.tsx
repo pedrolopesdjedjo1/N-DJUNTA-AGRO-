@@ -23,6 +23,8 @@ interface RegisterData {
 interface AuthContextData {
   user: User | null;
   loading: boolean;
+  // true só para quem pode sair da conta (Admin, ONG, Governo e Agente)
+  canLogout: boolean;
   login: (identifier: string, password: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
@@ -31,6 +33,11 @@ interface AuthContextData {
 const TOKEN_KEY = "@nodjuntaagro:token";
 const USER_KEY = "@nodjuntaagro:user";
 export const LAST_LOGIN_KEY = "@nodjuntaagro:lastLogin";
+
+// Só estes perfis usam login e podem sair da conta.
+// Os outros (agricultor, pescador, comerciante, comprador, artesão,
+// transportador) entram uma vez e ficam sempre dentro do app.
+const STAFF_ROLES = ["ADMIN", "GOVERNO", "ONG", "AGENTE_DIGITAL"];
 
 const AuthContext = createContext<AuthContextData>({} as AuthContextData);
 
@@ -89,13 +96,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(newUser);
   }
 
+  const canLogout = !!user && STAFF_ROLES.includes(String(user.role));
+
   async function logout() {
+    // Agricultor, pescador, comerciante, comprador, artesão e transportador
+    // não saem da conta: não precisam de login.
+    if (!canLogout) return;
     await clearStorage();
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, canLogout, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );
