@@ -226,9 +226,12 @@ model Payment {
   netAmount Float?
   @@map("payments")
 }
+// Idiomas: PORTUGUES, INGLES, FRANCES. CRIOULO fica só para não quebrar dados antigos.
 enum Language {
   PORTUGUES
   CRIOULO
+  INGLES
+  FRANCES
 }
 
 model Translation {
@@ -236,6 +239,8 @@ model Translation {
   key       String   @unique
   portugues String
   crioulo   String
+  ingles    String   @default("")
+  frances   String   @default("")
   updatedAt DateTime @updatedAt
 
   @@map("translations")
