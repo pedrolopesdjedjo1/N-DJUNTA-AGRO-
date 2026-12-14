@@ -6,7 +6,9 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FBF6EA",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "plugins": [
       [
         "expo-splash-screen",
@@ -14,7 +16,8 @@
           "backgroundColor": "#1B7F3B",
           "resizeMode": "contain"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "ios": {
       "supportsTablet": true,
@@ -33,6 +36,12 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION"
       ]
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "315b394a-f88e-4a50-abdc-800d648aef1b"
+      }
+    },
+    "owner": "pedrolopesdjedjo1"
   }
 }
