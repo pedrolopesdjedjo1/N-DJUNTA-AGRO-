@@ -67,7 +67,7 @@ enum ProductCategory {
 model Product {
   id          String          @id @default(uuid())
   ownerId     String
-  owner       User            @relation(fields: [ownerId], references: [id])
+  owner       User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   title       String
   description String?
   category    ProductCategory
@@ -94,11 +94,11 @@ model Product {
 model Message {
   id         String    @id @default(uuid())
   senderId   String
-  sender     User      @relation("SentMessages", fields: [senderId], references: [id])
+  sender     User      @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   receiverId String
-  receiver   User      @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  receiver   User      @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
   productId  String?
-  product    Product?  @relation(fields: [productId], references: [id])
+  product    Product?  @relation(fields: [productId], references: [id], onDelete: Cascade)
   content    String
   isRead     Boolean   @default(false)
   createdAt  DateTime  @default(now())
@@ -108,11 +108,11 @@ model Message {
 model Review {
   id         String   @id @default(uuid())
   authorId   String
-  author     User     @relation("ReviewAuthor", fields: [authorId], references: [id])
+  author     User     @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   targetId   String
-  target     User     @relation("ReviewTarget", fields: [targetId], references: [id])
+  target     User     @relation("ReviewTarget", fields: [targetId], references: [id], onDelete: Cascade)
   productId  String?
-  product    Product? @relation(fields: [productId], references: [id])
+  product    Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
   rating     Int
   comment    String?
   createdAt  DateTime @default(now())
@@ -128,7 +128,7 @@ enum NotificationType {
 model Notification {
   id        String           @id @default(uuid())
   userId    String
-  user      User             @relation(fields: [userId], references: [id])
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   type      NotificationType
   title     String
   message   String
@@ -141,9 +141,9 @@ model Notification {
 model Favorite {
   id        String   @id @default(uuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   productId String
-  product   Product  @relation(fields: [productId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@unique([userId, productId])
@@ -164,7 +164,7 @@ enum ReportStatus {
 model Report {
   id         String           @id @default(uuid())
   reporterId String
-  reporter   User             @relation(fields: [reporterId], references: [id])
+  reporter   User             @relation(fields: [reporterId], references: [id], onDelete: Cascade)
   targetType ReportTargetType
   targetId   String
   reason     String
@@ -176,7 +176,7 @@ model Report {
 model TransportOffer {
   id            String    @id @default(uuid())
   transporterId String
-  transporter   User      @relation(fields: [transporterId], references: [id])
+  transporter   User      @relation(fields: [transporterId], references: [id], onDelete: Cascade)
   origin        String?
   destination   String?
   capacity      String?
@@ -213,9 +213,9 @@ enum PaymentStatus {
 model Payment {
   id        String        @id @default(uuid())
   buyerId   String
-  buyer     User          @relation("Buyer", fields: [buyerId], references: [id])
+  buyer     User          @relation("Buyer", fields: [buyerId], references: [id], onDelete: Cascade)
   sellerId  String
-  seller    User          @relation("Seller", fields: [sellerId], references: [id])
+  seller    User          @relation("Seller", fields: [sellerId], references: [id], onDelete: Cascade)
   productId String?
   amount    Float
   method    PaymentMethodType
@@ -269,7 +269,7 @@ enum VerificationStatus {
 model VerificationRequest {
   id           String             @id @default(uuid())
   userId       String
-  user         User               @relation(fields: [userId], references: [id])
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   documentType String
   documentNote String?
   status       VerificationStatus @default(PENDENTE)
@@ -294,7 +294,7 @@ enum AlertSeverity {
 model WeatherAlert {
   id          String        @id @default(uuid())
   createdById String
-  createdBy   User          @relation(fields: [createdById], references: [id])
+  createdBy   User          @relation(fields: [createdById], references: [id], onDelete: Cascade)
   region      String
   type        AlertType
   severity    AlertSeverity
@@ -311,7 +311,7 @@ model Cooperative {
   description String?
   region      String
   leaderId    String
-  leader      User                @relation(fields: [leaderId], references: [id])
+  leader      User                @relation(fields: [leaderId], references: [id], onDelete: Cascade)
   members     CooperativeMember[]
   createdAt   DateTime            @default(now())
 
@@ -323,9 +323,9 @@ model Cooperative {
 model CooperativeMember {
   id            String      @id @default(uuid())
   cooperativeId String
-  cooperative   Cooperative @relation(fields: [cooperativeId], references: [id])
+  cooperative   Cooperative @relation(fields: [cooperativeId], references: [id], onDelete: Cascade)
   userId        String
-  user          User        @relation(fields: [userId], references: [id])
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   joinedAt      DateTime    @default(now())
 
   @@unique([cooperativeId, userId])
@@ -883,7 +883,7 @@ model OrderItem {
   unitPrice Float?
   price Float
   order Order @relation(fields: [orderId], references: [id])
-  product Product? @relation(fields: [productId], references: [id])
+  product Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
   @@map("order_items")
 }
 
@@ -1290,7 +1290,7 @@ model CommunityPost {
   content String
   imageUrl String?
   createdAt DateTime @default(now())
-  cooperative Cooperative? @relation(fields: [cooperativeId], references: [id])
+  cooperative Cooperative? @relation(fields: [cooperativeId], references: [id], onDelete: Cascade)
   @@map("community_posts")
 }
 
