@@ -5,8 +5,12 @@ export async function register(req: Request, res: Response) {
   try {
     const { name, email, phone, password, role, location } = req.body;
 
-    if (!name || !phone || !password || !role) {
-      return res.status(400).json({ error: "Preencha nome, celular, senha e perfil." });
+    if (!name || !password || !role) {
+      return res.status(400).json({ error: "Preencha nome, senha e perfil." });
+    }
+
+    if (!String(phone ?? "").trim() && !String(email ?? "").trim()) {
+      return res.status(400).json({ error: "Informe o número de celular ou o e-mail." });
     }
 
     const result = await registerUser({ name, email, phone, password, role, location });
@@ -18,13 +22,13 @@ export async function register(req: Request, res: Response) {
 
 export async function login(req: Request, res: Response) {
   try {
-    const { phone, email, password } = req.body;
+    const { identifier, phone, email, password } = req.body;
 
-    if ((!phone && !email) || !password) {
-      return res.status(400).json({ error: "Preencha o celular e a senha." });
+    if ((!identifier && !phone && !email) || !password) {
+      return res.status(400).json({ error: "Preencha o número ou e-mail e a senha." });
     }
 
-    const result = await loginUser({ phone, email, password });
+    const result = await loginUser({ identifier, phone, email, password });
     return res.status(200).json(result);
   } catch (error: any) {
     return res.status(error?.status ?? 401).json({ error: error.message });
