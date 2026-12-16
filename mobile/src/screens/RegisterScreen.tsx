@@ -32,43 +32,16 @@ const ROLE_ICON: Record<string, any> = {
   ARTESANATO: "color-palette-outline",
 };
 
-// Textos de reserva (usados só se o ficheiro authTexts não tiver a chave)
-const FALLBACK: Record<string, Record<string, string>> = {
-  pt: {
-    role_ARTESANATO: "Artesanato",
-    clientHint: "Quer só comprar? Escolha Comprador. Qualquer pessoa pode ter conta.",
-  },
-  kr: {
-    role_ARTESANATO: "Artizanatu",
-    clientHint: "Bu misti so kumpra? kuji Kumpradur. Kualker pesoa pode tene konta.",
-  },
-  fr: {
-    role_ARTESANATO: "Artisanat",
-    clientHint: "Vous voulez seulement acheter ? Choisissez Acheteur. Tout le monde peut créer un compte.",
-  },
-};
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function RegisterScreen({ navigation }: any) {
   const { register } = useAuth();
   const { language } = useLanguage();
   const tx = (key: string) => authText(language, key);
 
-  const lang = String(language || "").toLowerCase();
-  const fbLang = lang.startsWith("fr")
-    ? "fr"
-    : lang.startsWith("kr") || lang.startsWith("cr") || lang.includes("kri")
-    ? "kr"
-    : "pt";
-
-  // Usa o texto do authTexts; se não existir (devolve a própria chave), usa o de reserva
-  const t = (key: string) => {
-    const v = tx(key);
-    if (v && v !== key) return v;
-    return FALLBACK[fbLang][key] ?? key;
-  };
-
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [pin, setPin] = useState("");
   const [pinRepeat, setPinRepeat] = useState("");
   const [role, setRole] = useState("COMPRADOR");
@@ -78,13 +51,24 @@ export default function RegisterScreen({ navigation }: any) {
 
   async function handleRegister() {
     const phoneDigits = phone.replace(/\D/g, "");
+    const emailClean = email.trim().toLowerCase();
+    const hasPhone = phone.trim().length > 0;
+    const hasEmail = emailClean.length > 0;
 
-    if (!name.trim() || !phone.trim() || !pin) {
+    if (!name.trim() || !pin) {
       Alert.alert(tx("attention"), tx("fillAll"));
       return;
     }
-    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+    if (!hasPhone && !hasEmail) {
+      Alert.alert(tx("attention"), tx("contactRequired"));
+      return;
+    }
+    if (hasPhone && (phoneDigits.length < 7 || phoneDigits.length > 15)) {
       Alert.alert(tx("attention"), tx("phoneInvalid"));
+      return;
+    }
+    if (hasEmail && !EMAIL_RE.test(emailClean)) {
+      Alert.alert(tx("attention"), tx("emailInvalid"));
       return;
     }
     if (!/^\d{4,6}$/.test(pin)) {
@@ -100,7 +84,8 @@ export default function RegisterScreen({ navigation }: any) {
     try {
       await register({
         name: name.trim(),
-        phone: phone.trim(),
+        phone: hasPhone ? phone.trim() : "",
+        email: hasEmail ? emailClean : "",
         password: pin,
         role,
         location: location.trim() || undefined,
@@ -141,6 +126,21 @@ export default function RegisterScreen({ navigation }: any) {
             <Ionicons name="call-outline" size={20} color={colors.muted} />
             <TextInput style={s.input} placeholder={tx("phonePlaceholder")} placeholderTextColor={colors.muted} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
           </View>
+
+          <View style={s.field}>
+            <Ionicons name="mail-outline" size={20} color={colors.muted} />
+            <TextInput
+              style={s.input}
+              placeholder={tx("emailOptional")}
+              placeholderTextColor={colors.muted}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+          <Text style={s.hint}>{tx("contactHint")}</Text>
 
           <View style={s.field}>
             <Ionicons name="lock-closed-outline" size={20} color={colors.muted} />
@@ -186,12 +186,12 @@ export default function RegisterScreen({ navigation }: any) {
               return (
                 <TouchableOpacity key={r} style={[s.roleChip, active && s.roleChipActive]} onPress={() => setRole(r)} activeOpacity={0.85}>
                   <Ionicons name={ROLE_ICON[r]} size={16} color={active ? colors.white : colors.primary} />
-                  <Text style={[s.roleText, active && s.roleTextActive]}>{t(`role_${r}`)}</Text>
+                  <Text style={[s.roleText, active && s.roleTextActive]}>{tx(`role_${r}`)}</Text>
                 </TouchableOpacity>
               );
             })}
           </View>
-          <Text style={s.hint}>{t("clientHint")}</Text>
+          <Text style={s.hint}>{tx("clientHint")}</Text>
 
           <TouchableOpacity style={[s.button, loading && s.buttonOff]} onPress={handleRegister} disabled={loading} activeOpacity={0.85}>
             {loading ? <ActivityIndicator color={colors.white} /> : <Text style={s.buttonText}>{tx("createAccount")}</Text>}
