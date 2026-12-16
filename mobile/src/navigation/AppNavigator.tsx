@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -1078,6 +1078,10 @@ export default function AppNavigator() {
   const { user, loading } = useAuth();
   const { language } = useLanguage();
 
+  // Lembra se já houve sessão: depois de sair da conta, o app volta ao Login
+  const jaTeveSessao = useRef(false);
+  if (user) jaTeveSessao.current = true;
+
   if (loading) {
     return <Carregando />;
   }
@@ -1086,7 +1090,7 @@ export default function AppNavigator() {
     <AparenciaProvider>
       <NavigationContainer>
         <Stack.Navigator
-          initialRouteName={user ? "Area" : "Register"}
+          initialRouteName={user ? "Area" : jaTeveSessao.current ? "Login" : "Register"}
           screenOptions={{ headerShown: false, ...cabecalho }}
         >
           {user ? (
