@@ -23,7 +23,7 @@ interface RegisterData {
 interface AuthContextData {
   user: User | null;
   loading: boolean;
-  // true só para quem pode sair da conta (Admin, ONG, Governo e Agente)
+  // true para quem tem sessão iniciada: todos podem sair da conta
   canLogout: boolean;
   login: (identifier: string, password: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
@@ -34,9 +34,8 @@ const TOKEN_KEY = "@nodjuntaagro:token";
 const USER_KEY = "@nodjuntaagro:user";
 export const LAST_LOGIN_KEY = "@nodjuntaagro:lastLogin";
 
-// Só estes perfis usam login e podem sair da conta.
-// Os outros (agricultor, pescador, comerciante, comprador, artesão,
-// transportador) entram uma vez e ficam sempre dentro do app.
+// Estes perfis podem ter senha com letras: não guardamos o e-mail
+// deles como "último acesso" (o Login pediria só números).
 const STAFF_ROLES = ["ADMIN", "GOVERNO", "ONG", "AGENTE_DIGITAL"];
 
 const AuthContext = createContext<AuthContextData>({} as AuthContextData);
@@ -49,10 +48,17 @@ async function clearStorage() {
 async function saveSession(token: string, user: User) {
   await AsyncStorage.setItem(TOKEN_KEY, token);
   await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
-  if (user.phone) {
+
+  // Último acesso: número; ou e-mail (só para quem entrou apenas por e-mail
+  // e não é perfil de equipa)
+  const lastId =
+    user.phone ||
+    (!STAFF_ROLES.includes(String(user.role)) && user.email ? user.email : "");
+
+  if (lastId) {
     await AsyncStorage.setItem(
       LAST_LOGIN_KEY,
-      JSON.stringify({ phone: user.phone, name: user.name, role: user.role })
+      JSON.stringify({ phone: lastId, name: user.name, role: user.role })
     );
   }
 }
@@ -96,12 +102,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(newUser);
   }
 
-  const canLogout = !!user && STAFF_ROLES.includes(String(user.role));
+  // Todos os perfis podem sair da conta e voltar ao Login
+  const canLogout = !!user;
 
   async function logout() {
-    // Agricultor, pescador, comerciante, comprador, artesão e transportador
-    // não saem da conta: não precisam de login.
-    if (!canLogout) return;
     await clearStorage();
     setUser(null);
   }
