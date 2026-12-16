@@ -1,5 +1,3 @@
-git pull
-cat > app.json <<'EOF'
 {
   "expo": {
     "name": "NôdjuntaAgro GB",
@@ -50,5 +48,3 @@ cat > app.json <<'EOF'
     "owner": "pedrolopesdjedjo1"
   }
 }
-EOF
-git add -A && git commit -m "novo icone NJ" && git push
