@@ -6,6 +6,14 @@ import { generateToken } from "../utils/jwt";
 const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 const INTERNAL_EMAIL_DOMAIN = "@phone.nodjunta.gb";
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Nomes alternativos que o app pode mandar para o mesmo perfil
+const ROLE_ALIASES: Record<string, string> = {
+  ARTESANATO: "ARTESAO",
+  "ARTESÃO": "ARTESAO",
+  ARTESANO: "ARTESAO",
+};
 
 export class AuthError extends Error {
   status: number;
@@ -17,7 +25,7 @@ export class AuthError extends Error {
 
 interface RegisterInput {
   name: string;
-  phone: string;
+  phone?: string;
   password: string;
   role: UserRole;
   location?: string;
@@ -25,6 +33,7 @@ interface RegisterInput {
 }
 
 interface LoginInput {
+  identifier?: string; // número ou e-mail no mesmo campo
   phone?: string;
   email?: string;
   password: string;
@@ -45,6 +54,11 @@ function phoneCandidates(raw: string): string[] {
   return Array.from(new Set(list.filter(Boolean)));
 }
 
+function normalizeRole(raw: unknown): string {
+  const up = String(raw ?? "").trim().toUpperCase();
+  return ROLE_ALIASES[up] ?? up;
+}
+
 function publicUser(user: any) {
   const internal = String(user.email).endsWith(INTERNAL_EMAIL_DOMAIN);
   return {
@@ -58,35 +72,50 @@ function publicUser(user: any) {
 }
 
 export async function registerUser(data: RegisterInput) {
-  const phone = normalizePhone(data.phone);
+  const rawPhone = String(data.phone ?? "").trim();
+  const rawEmail = String(data.email ?? "").trim().toLowerCase();
 
-  if (phone.length < 7 || phone.length > 15) {
-    throw new AuthError("Número de celular inválido.");
+  if (!rawPhone && !rawEmail) {
+    throw new AuthError("Informe o número de celular ou o e-mail.");
+  }
+
+  let phone = "";
+  if (rawPhone) {
+    phone = normalizePhone(rawPhone);
+    if (phone.length < 7 || phone.length > 15) {
+      throw new AuthError("Número de celular inválido.");
+    }
+  }
+
+  if (rawEmail) {
+    if (!EMAIL_RE.test(rawEmail) || rawEmail.endsWith(INTERNAL_EMAIL_DOMAIN)) {
+      throw new AuthError("E-mail inválido.");
+    }
   }
 
   if (!/^\d{4,6}$/.test(String(data.password))) {
     throw new AuthError("A senha deve ter de 4 a 6 números.");
   }
 
+  const role = normalizeRole(data.role);
   const validRoles = Object.values(UserRole) as string[];
-  if (!validRoles.includes(String(data.role))) {
-    throw new AuthError("Perfil inválido.");
+  if (!validRoles.includes(role)) {
+    throw new AuthError(`Perfil inválido (${String(data.role ?? "")}).`);
   }
-  if (String(data.role) === "ADMIN") {
+  if (role === "ADMIN") {
     throw new AuthError("Este perfil não pode ser escolhido no cadastro.");
   }
 
-  const existingPhone = await prisma.user.findFirst({
-    where: { phone: { in: phoneCandidates(data.phone) } },
-  });
-  if (existingPhone) {
-    throw new AuthError("Este número de celular já está cadastrado.");
+  if (phone) {
+    const existingPhone = await prisma.user.findFirst({
+      where: { phone: { in: phoneCandidates(rawPhone) } },
+    });
+    if (existingPhone) {
+      throw new AuthError("Este número de celular já está cadastrado.");
+    }
   }
 
-  const email =
-    data.email && data.email.trim()
-      ? data.email.trim().toLowerCase()
-      : `${phone}${INTERNAL_EMAIL_DOMAIN}`;
+  const email = rawEmail || `${phone}${INTERNAL_EMAIL_DOMAIN}`;
 
   const existingEmail = await prisma.user.findUnique({ where: { email } });
   if (existingEmail) {
@@ -99,9 +128,9 @@ export async function registerUser(data: RegisterInput) {
     data: {
       name: data.name,
       email,
-      phone,
+      phone: phone || undefined,
       password: hashedPassword,
-      role: data.role,
+      role: role as UserRole,
       location: data.location,
     },
   });
@@ -112,16 +141,30 @@ export async function registerUser(data: RegisterInput) {
 }
 
 export async function loginUser(data: LoginInput) {
-  const invalid = "Número de celular ou senha inválidos.";
+  const invalid = "Número, e-mail ou senha inválidos.";
   let user: any = null;
 
-  if (data.phone && String(data.phone).trim()) {
+  let phoneInput = String(data.phone ?? "").trim();
+  let emailInput = String(data.email ?? "").trim();
+
+  const identifier = String(data.identifier ?? "").trim();
+  if (identifier) {
+    if (identifier.includes("@")) {
+      emailInput = identifier;
+      phoneInput = "";
+    } else {
+      phoneInput = identifier;
+      emailInput = "";
+    }
+  }
+
+  if (phoneInput) {
     user = await prisma.user.findFirst({
-      where: { phone: { in: phoneCandidates(data.phone) } },
+      where: { phone: { in: phoneCandidates(phoneInput) } },
     });
-  } else if (data.email && String(data.email).trim()) {
+  } else if (emailInput) {
     user = await prisma.user.findUnique({
-      where: { email: String(data.email).trim().toLowerCase() },
+      where: { email: emailInput.toLowerCase() },
     });
   }
 
