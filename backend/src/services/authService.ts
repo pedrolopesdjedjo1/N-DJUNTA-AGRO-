@@ -49,6 +49,19 @@ function phoneCandidates(raw: string): string[] {
   return Array.from(new Set(list.filter(Boolean)));
 }
 
+// Põe o nome do perfil em maiúsculas, sem acentos, e junta as variantes
+// de Artesanato no nome que existe no banco (ARTESAO)
+function normalizeRole(raw: unknown): string {
+  const base = String(raw ?? "")
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\s-]+/g, "_");
+  if (["ARTESANATO", "ARTESAO", "ARTESANAL"].includes(base)) return "ARTESAO";
+  return base;
+}
+
 function publicUser(user: any) {
   const internal = String(user.email).endsWith(INTERNAL_EMAIL_DOMAIN);
   return {
@@ -73,15 +86,17 @@ export async function registerUser(data: RegisterInput) {
   }
 
   const validRoles = Object.values(UserRole) as string[];
+  const roleName = normalizeRole(data.role);
 
-  // O app envia ARTESANATO; no banco o perfil chama-se ARTESAO
-  let roleName = String(data.role);
-  if (roleName === "ARTESANATO" && validRoles.includes("ARTESAO")) {
-    roleName = "ARTESAO";
+  if (roleName === "ARTESAO" && !validRoles.includes("ARTESAO")) {
+    throw new AuthError(
+      "O servidor ainda não conhece o perfil Artesanato. Falta atualizar o Prisma no Render.",
+      500
+    );
   }
 
   if (!validRoles.includes(roleName)) {
-    throw new AuthError("Perfil inválido.");
+    throw new AuthError(`Perfil inválido (${String(data.role)}).`);
   }
   if (BLOCKED_PUBLIC_ROLES.includes(roleName)) {
     throw new AuthError("Este perfil não pode ser escolhido no cadastro.", 403);
