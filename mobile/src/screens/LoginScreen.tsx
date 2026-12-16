@@ -21,12 +21,6 @@ import { getApiErrorMessage } from "../api/errorMessage";
 import { authText } from "../i18n/authTexts";
 import AuthLanguageBar from "../components/AuthLanguageBar";
 
-const extra: Record<string, Record<string, string>> = {
-  pt: { hello: "Olá,", enterPin: "Digite o seu PIN", notMe: "Não sou eu? Entrar com outro número", fillPin: "Digite o seu PIN.", slogan: "JUNTOS, FAZEMOS ACONTECER." },
-  crl: { hello: "Olá,", enterPin: "Skrebi bu PIN", notMe: "Ka N ki? Entra ku otu númeru", fillPin: "Skrebi bu PIN.", slogan: "JUNTU, NU TA FASI AKONTESI." },
-  fr: { hello: "Bonjour,", enterPin: "Saisissez votre code", notMe: "Ce n'est pas vous ? Autre numéro", fillPin: "Saisissez votre code.", slogan: "ENSEMBLE, NOUS FAISONS BOUGER LES CHOSES." },
-};
-
 interface SavedLogin {
   phone: string;
   name: string;
@@ -36,7 +30,7 @@ interface SavedLogin {
 export default function LoginScreen({ navigation }: any) {
   const { login } = useAuth();
   const { language } = useLanguage();
-  const tx = (key: string) => extra[language]?.[key] ?? authText(language, key);
+  const tx = (key: string) => authText(language, key);
 
   const [saved, setSaved] = useState<SavedLogin | null>(null);
   const [useEmail, setUseEmail] = useState(false);
@@ -131,6 +125,7 @@ export default function LoginScreen({ navigation }: any) {
                 value={identifier}
                 onChangeText={setIdentifier}
                 autoCapitalize="none"
+                autoCorrect={false}
                 keyboardType={useEmail ? "email-address" : "phone-pad"}
               />
             </View>
