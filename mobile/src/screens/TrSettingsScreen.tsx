@@ -9,7 +9,7 @@ import { whatsappUrl } from "../utils/links";
 import { getApiErrorMessage } from "../api/errorMessage";
 import { colors } from "../theme/colors";
 
-const LANG: Record<string, string> = { pt: "Português", kri: "Crioulo", en: "Inglês", fr: "Francês" };
+const LANG: Record<string, string> = { pt: "Português", en: "Inglês", fr: "Francês" };
 
 const EMPTY = {
   preferences: { shareLocation: true, notifyNewLoads: true, isAvailable: false },
@@ -46,11 +46,15 @@ export default function TrSettingsScreen({ navigation }: any) {
   function leave() {
     Alert.alert("Terminar a sessão", "Quer sair da sua conta neste telemóvel?", [
       { text: "Não", style: "cancel" },
-      { text: "Sair", style: "destructive", onPress: logout },
+      { text: "Sair", style: "destructive", onPress: () => { logout(); } },
     ]);
   }
 
   const p = d.preferences;
+  const languageNames = (d.languages as string[])
+    .filter((l) => LANG[l])
+    .map((l) => LANG[l])
+    .join(", ");
 
   return (
     <TrLayout active="TrProfile">
@@ -83,7 +87,7 @@ export default function TrSettingsScreen({ navigation }: any) {
 
         <SubTitle>Idioma e conta</SubTitle>
         <Card>
-          <Text style={u.muted}>Idiomas disponíveis: {d.languages.map((l: string) => LANG[l] ?? l).join(", ") || "Português"}.</Text>
+          <Text style={u.muted}>Idiomas disponíveis: {languageNames || "Português, Inglês, Francês"}.</Text>
           <View style={u.row}>
             <Btn small kind="outline" label="🌐 Idioma e opções do app" onPress={() => navigation.navigate("Settings")} />
             <Btn small kind="outline" label="🔑 Mudar a palavra-passe" onPress={() => navigation.navigate("ChangePassword")} />
