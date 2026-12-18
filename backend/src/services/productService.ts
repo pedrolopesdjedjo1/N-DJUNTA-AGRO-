@@ -1,6 +1,8 @@
 import { Prisma, ProductCategory } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 
+const MAX_RESULTS = 300;
+
 export interface ProductInput {
   title?: string;
   description?: string;
@@ -85,16 +87,19 @@ export async function listProducts(filters: ProductFilters) {
   if (filters.category) where.category = filters.category;
   if (filters.department) where.department = filters.department;
   if (filters.subcategory) where.subcategory = filters.subcategory;
-  if (filters.location) where.location = { contains: filters.location, mode: "insensitive" };
+  if (filters.location) {
+    where.location = { contains: filters.location.slice(0, 100), mode: "insensitive" };
+  }
 
   if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
     where.price = { gte: filters.minPrice, lte: filters.maxPrice };
   }
 
   if (filters.q) {
+    const q = filters.q.slice(0, 100);
     where.OR = [
-      { title: { contains: filters.q, mode: "insensitive" } },
-      { description: { contains: filters.q, mode: "insensitive" } },
+      { title: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } },
     ];
   }
 
@@ -126,6 +131,7 @@ export async function listProducts(filters: ProductFilters) {
       owner: { select: { id: true, name: true, role: true, phone: true, isVerified: true } },
     },
     orderBy,
+    take: MAX_RESULTS,
   });
 
   const result = await attachPromotions(products);
