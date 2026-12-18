@@ -3,13 +3,16 @@ import { Option } from "./ngoCatalog";
 
 export const ROLE_VALUES: string[] = Object.values(UserRole);
 
-const NON_BUYER = ["AGRICULTOR", "PESCADOR", "ARTESAO", "COMERCIANTE", "TRANSPORTADOR", "ONG", "GOVERNO", "ADMIN", "AGENTE"];
+// Todos os perfis de agente (AGENTE_DIGITAL e qualquer outro que comece por AGENTE)
+const AGENT_ROLES: string[] = ROLE_VALUES.filter((r) => r.startsWith("AGENTE"));
+
+const NON_BUYER = ["AGRICULTOR", "PESCADOR", "ARTESAO", "COMERCIANTE", "TRANSPORTADOR", "ONG", "GOVERNO", "ADMIN", "AGENTE", ...AGENT_ROLES];
 
 // Todos os perfis que não são nenhum dos outros contam como cliente (compradores)
 export const BUYER_ROLES: string[] = ROLE_VALUES.filter((r) => !NON_BUYER.includes(r));
 
 // Perfis para onde um administrador pode mudar uma conta (administrador e agente têm o seu próprio fluxo)
-export const EDITABLE_ROLES: string[] = ROLE_VALUES.filter((r) => r !== "ADMIN" && r !== "AGENTE");
+export const EDITABLE_ROLES: string[] = ROLE_VALUES.filter((r) => r !== "ADMIN" && r !== "AGENTE" && !AGENT_ROLES.includes(r));
 
 const ROLE_NAMES: Record<string, string> = {
   AGRICULTOR: "Agricultor",
@@ -21,6 +24,7 @@ const ROLE_NAMES: Record<string, string> = {
   GOVERNO: "Governo",
   ADMIN: "Administrador",
   AGENTE: "Agente",
+  AGENTE_DIGITAL: "Agente",
 };
 
 export function roleName(role: any): string {
@@ -37,7 +41,7 @@ export const PROFILE_KINDS: { value: string; label: string; icon: string; roles:
   { value: "ONGS", label: "ONGs", icon: "🌍", roles: ["ONG"] },
   { value: "GOVERNO", label: "Governo", icon: "🏛️", roles: ["GOVERNO"] },
   { value: "EMPRESAS", label: "Empresas e comerciantes", icon: "🏪", roles: ["COMERCIANTE"] },
-  { value: "AGENTES", label: "Agentes", icon: "🤝", roles: ["AGENTE"] },
+  { value: "AGENTES", label: "Agentes", icon: "🤝", roles: AGENT_ROLES },
   { value: "COOPERATIVAS", label: "Cooperativas", icon: "🤲", roles: "COOPERATIVAS" },
 ];
 
