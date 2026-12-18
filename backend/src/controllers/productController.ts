@@ -59,6 +59,8 @@ const ESTADOS_PRODUTO = [
   "DEFUMADO",
 ];
 
+const MAX_NUMBER = 1_000_000_000;
+
 function isValidMediaUrl(url: any): boolean {
   return (
     typeof url === "string" &&
@@ -91,10 +93,24 @@ function num(value: any): number | undefined {
   return isNaN(n) ? undefined : n;
 }
 
+// Corta o texto ao tamanho máximo (devolve undefined se não veio nada)
+function cut(value: any, max: number): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  return String(value).trim().slice(0, max);
+}
+
+function validAmount(n: number): boolean {
+  return Number.isFinite(n) && n > 0 && n <= MAX_NUMBER;
+}
+
 export async function create(req: AuthRequest, res: Response) {
   try {
-    const { title, description, category, department, subcategory, unit, location, imageUrl, videoUrl, details } =
-      req.body;
+    const { category, department, imageUrl, videoUrl, details } = req.body;
+    const title = cut(req.body.title, 150);
+    const description = cut(req.body.description, 2000);
+    const subcategory = cut(req.body.subcategory, 100);
+    const unit = cut(req.body.unit, 30);
+    const location = cut(req.body.location, 200);
     const price = Number(req.body.price);
     const quantity = Number(req.body.quantity);
 
@@ -102,6 +118,13 @@ export async function create(req: AuthRequest, res: Response) {
       return res.status(400).json({
         error: "Preencha nome, departamento, preço, unidade e quantidade.",
       });
+    }
+
+    if (!validAmount(price)) {
+      return res.status(400).json({ error: "Preço inválido." });
+    }
+    if (!validAmount(quantity)) {
+      return res.status(400).json({ error: "Quantidade inválida." });
     }
 
     if (department && !DEPARTMENTS.includes(department)) {
@@ -182,8 +205,7 @@ export async function getOne(req: AuthRequest, res: Response) {
 
 export async function update(req: AuthRequest, res: Response) {
   try {
-    const { title, description, subcategory, location, imageUrl, videoUrl, isAvailable, department, details } =
-      req.body;
+    const { imageUrl, videoUrl, isAvailable, department, details } = req.body;
 
     if (videoUrl && !isValidMediaUrl(videoUrl)) {
       return res.status(400).json({ error: "Endereço de vídeo inválido." });
@@ -193,15 +215,30 @@ export async function update(req: AuthRequest, res: Response) {
     }
 
     const allowed: ProductInput = {};
-    if (title !== undefined) allowed.title = title;
-    if (description !== undefined) allowed.description = description;
-    if (subcategory !== undefined) allowed.subcategory = subcategory;
-    if (location !== undefined) allowed.location = location;
+
+    if (req.body.title !== undefined) {
+      const title = cut(req.body.title, 150);
+      if (!title) return res.status(400).json({ error: "Nome inválido." });
+      allowed.title = title;
+    }
+    if (req.body.description !== undefined) allowed.description = cut(req.body.description, 2000);
+    if (req.body.subcategory !== undefined) allowed.subcategory = cut(req.body.subcategory, 100);
+    if (req.body.location !== undefined) allowed.location = cut(req.body.location, 200);
     if (imageUrl !== undefined) allowed.imageUrl = imageUrl;
     if (videoUrl !== undefined) allowed.videoUrl = videoUrl;
     if (isAvailable !== undefined) allowed.isAvailable = Boolean(isAvailable);
-    if (req.body.price !== undefined) allowed.price = Number(req.body.price);
-    if (req.body.quantity !== undefined) allowed.quantity = Number(req.body.quantity);
+
+    if (req.body.price !== undefined) {
+      const price = Number(req.body.price);
+      if (!validAmount(price)) return res.status(400).json({ error: "Preço inválido." });
+      allowed.price = price;
+    }
+    if (req.body.quantity !== undefined) {
+      const quantity = Number(req.body.quantity);
+      if (!validAmount(quantity)) return res.status(400).json({ error: "Quantidade inválida." });
+      allowed.quantity = quantity;
+    }
+
     if (department !== undefined) {
       allowed.department = department;
       allowed.category = (CATEGORY_OF[department] ?? "OUTRO") as ProductCategory;
