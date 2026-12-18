@@ -4,6 +4,8 @@ import { usersByIds } from "../lib/userLookup";
 
 const include = { items: true, delivery: true };
 
+const MAX_LINES = 50;
+
 const SELLER_FLOW: Record<string, string[]> = {
   NOVO: ["ACEITO", "CANCELADO"],
   ACEITO: ["EM_PREPARACAO", "CANCELADO"],
@@ -31,10 +33,21 @@ const SELLER_DELIVERY_FLOW: Record<string, string[]> = {
   EM_TRANSITO: ["ENTREGUE"],
 };
 
+// Um aviso que falha nunca deve desfazer ou estragar a operação principal
 async function notify(userId: string, title: string, message: string, relatedId?: string) {
-  await prisma.notification.create({
-    data: { userId, type: "SISTEMA", title, message, relatedId },
-  });
+  try {
+    await prisma.notification.create({
+      data: { userId, type: "SISTEMA", title, message, relatedId },
+    });
+  } catch (error: any) {
+    console.error("Aviso falhou:", error?.message);
+  }
+}
+
+function cutText(value: any, max: number): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  const text = String(value).trim().slice(0, max);
+  return text || undefined;
 }
 
 async function decorate(orders: any[]) {
@@ -67,10 +80,17 @@ interface CreateOrderInput {
 }
 
 export async function createOrder(input: CreateOrderInput) {
+  if (!Array.isArray(input.items) || input.items.length === 0) {
+    throw new Error("Escolha pelo menos um produto.");
+  }
+  if (input.items.length > MAX_LINES) {
+    throw new Error("Demasiados produtos num só pedido.");
+  }
+
   const wanted = new Map<string, number>();
-  for (const item of input.items ?? []) {
-    const qty = Math.floor(Number(item.quantity));
-    if (!item.productId || !qty || qty < 1) {
+  for (const item of input.items) {
+    const qty = Math.floor(Number(item?.quantity));
+    if (!item || typeof item.productId !== "string" || !item.productId || !qty || qty < 1) {
       throw new Error("Produto ou quantidade inválidos.");
     }
     wanted.set(item.productId, (wanted.get(item.productId) ?? 0) + qty);
@@ -120,25 +140,30 @@ export async function createOrder(input: CreateOrderInput) {
   });
 
   const order = await prisma.$transaction(async (tx) => {
+    // Desconta o stock de forma segura: se alguém comprou antes, falha e desfaz tudo
+    for (const line of lines) {
+      const result = await tx.product.updateMany({
+        where: { id: line.productId, isAvailable: true, quantity: { gte: line.quantity } },
+        data: { quantity: { decrement: line.quantity } },
+      });
+      if (result.count === 0) {
+        throw new Error(`${line.title}: quantidade indisponível.`);
+      }
+    }
+
     const created = await tx.order.create({
       data: {
         buyerId: input.buyerId,
         sellerId,
         total,
-        deliveryOption: input.deliveryOption,
-        deliveryAddress: input.deliveryAddress,
-        notes: input.notes,
+        deliveryOption: cutText(input.deliveryOption, 50),
+        deliveryAddress: cutText(input.deliveryAddress, 300),
+        notes: cutText(input.notes, 500),
         items: { create: lines },
       },
       include,
     });
 
-    for (const line of lines) {
-      await tx.product.update({
-        where: { id: line.productId },
-        data: { quantity: { decrement: line.quantity } },
-      });
-    }
     await tx.product.updateMany({
       where: { id: { in: ids }, quantity: { lte: 0 } },
       data: { isAvailable: false },
@@ -159,7 +184,12 @@ export async function createOrder(input: CreateOrderInput) {
 
 export async function listOrders(userId: string, as: string, status?: string) {
   const where: any = as === "buyer" ? { buyerId: userId } : { sellerId: userId };
-  if (status) where.status = status;
+  if (status) {
+    if (!(Object.values(OrderStatus) as string[]).includes(status)) {
+      throw new Error("Estado inválido.");
+    }
+    where.status = status;
+  }
 
   const orders = await prisma.order.findMany({ where, include, orderBy: { createdAt: "desc" } });
   return decorate(orders);
@@ -199,11 +229,14 @@ export async function updateOrderStatus(orderId: string, userId: string, status:
   }
 
   const updated = await prisma.$transaction(async (tx) => {
-    const result = await tx.order.update({
-      where: { id: orderId },
+    // Só muda se o estado ainda for o que lemos (evita cancelar duas vezes)
+    const changed = await tx.order.updateMany({
+      where: { id: orderId, status: order.status },
       data: { status: status as OrderStatus },
-      include,
     });
+    if (changed.count === 0) {
+      throw new Error("O pedido já foi alterado. Atualize a lista.");
+    }
 
     if (status === "CANCELADO") {
       for (const item of order.items) {
@@ -213,8 +246,17 @@ export async function updateOrderStatus(orderId: string, userId: string, status:
           data: { quantity: { increment: item.quantity }, isAvailable: true },
         });
       }
+      // Cancelar o pedido cancela também a entrega que ainda está em curso
+      await tx.delivery.updateMany({
+        where: {
+          orderId,
+          status: { notIn: ["ENTREGUE", "CANCELADA"] as DeliveryStatus[] },
+        },
+        data: { status: "CANCELADA" as DeliveryStatus },
+      });
     }
-    return result;
+
+    return tx.order.findUniqueOrThrow({ where: { id: orderId }, include });
   });
 
   const otherId = isSeller ? order.buyerId : order.sellerId;
@@ -293,7 +335,7 @@ export async function requestDelivery(orderId: string, sellerId: string, input: 
     }
     price = offer.price;
   }
-  if (price !== undefined && (isNaN(price) || price < 0)) {
+  if (price !== undefined && (!Number.isFinite(price) || price < 0 || price > 1_000_000_000)) {
     throw new Error("Preço inválido.");
   }
 
@@ -367,6 +409,10 @@ export async function updateDeliveryStatus(deliveryId: string, userId: string, s
   const isSeller = delivery.order.sellerId === userId;
   if (!isTransporter && !isSeller) {
     throw new Error("Você não tem permissão para alterar esta entrega.");
+  }
+
+  if (delivery.order.status === "CANCELADO" && status !== "CANCELADA") {
+    throw new Error("O pedido foi cancelado.");
   }
 
   const flow = isTransporter ? TRANSPORTER_FLOW : SELLER_DELIVERY_FLOW;
