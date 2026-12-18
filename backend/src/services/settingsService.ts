@@ -15,6 +15,21 @@ const FLAGS = [
   "notifyOpportunities",
 ] as const;
 
+const COMMON_PINS = new Set([
+  "1234", "4321", "1212", "2580", "1122", "1004", "2000", "2001",
+  "123456", "654321", "112233", "121212", "123123", "159753", "102030",
+]);
+
+// Recusa senhas numéricas fáceis de adivinhar
+function isWeakPin(pin: string): boolean {
+  if (COMMON_PINS.has(pin)) return true;
+  if (/^(\d)\1+$/.test(pin)) return true; // 0000, 111111...
+  const digits = pin.split("").map(Number);
+  const up = digits.every((d, i) => i === 0 || d === digits[i - 1] + 1);
+  const down = digits.every((d, i) => i === 0 || d === digits[i - 1] - 1);
+  return up || down; // 1234, 3456, 9876...
+}
+
 async function ensureSettings(userId: string) {
   const existing = await prisma.userSettings.findUnique({ where: { userId } });
   if (existing) return existing;
@@ -119,6 +134,9 @@ export async function changePassword(userId: string, currentPassword: string, ne
 
   if (phoneUser && !/^\d{4,6}$/.test(next)) {
     throw new Error("A nova senha deve ter de 4 a 6 números.");
+  }
+  if (phoneUser && isWeakPin(next)) {
+    throw new Error("Senha muito fácil (ex: 1234, 0000). Escolha outra.");
   }
   if (!phoneUser && next.length < 6) {
     throw new Error("A nova senha deve ter pelo menos 6 caracteres.");
