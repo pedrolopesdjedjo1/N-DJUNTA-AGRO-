@@ -83,9 +83,12 @@ export async function blockUser(admin: AdminSnapshot, userId: string, input: any
 }
 
 export async function reactivateUser(admin: AdminSnapshot, userId: string, input: any) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, isActive: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, isActive: true, role: true } });
   if (!user) {
     throw new Error("Utilizador não encontrado.");
+  }
+  if (String(user.role) === "ADMIN") {
+    throw new Error("As contas de administrador gerem-se na equipa.");
   }
 
   const note = clean(input?.note, 300);
