@@ -1,5 +1,8 @@
 import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
+import { DeliveryStatus, OrderStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma";
+import { forgetBlocked } from "../lib/accountBlock";
 import { normalizePhone } from "./phoneAuthService";
 
 const MAX_ATTEMPTS = 5;
@@ -183,4 +186,80 @@ export async function changePhone(userId: string, newPhone: string, password: st
   });
 
   return { phone };
+}
+
+// Apaga a conta: remove ou anonimiza os dados pessoais e fecha o acesso
+export async function deleteAccount(userId: string, password: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || !user.isActive) {
+    throw new Error("Conta não encontrada.");
+  }
+  if (String(user.role) === "ADMIN") {
+    throw new Error("As contas de administrador não se apagam por aqui.");
+  }
+
+  await verifyPassword(user, password);
+
+  const openOrders = await prisma.order.count({
+    where: {
+      OR: [{ buyerId: userId }, { sellerId: userId }],
+      status: { in: ["NOVO", "ACEITO", "EM_PREPARACAO", "PRONTO", "ENVIADO"] as OrderStatus[] },
+    },
+  });
+  if (openOrders > 0) {
+    throw new Error("Tem pedidos em curso. Conclua ou cancele-os antes de apagar a conta.");
+  }
+
+  const openDeliveries = await prisma.delivery.count({
+    where: {
+      transporterId: userId,
+      status: { in: ["SOLICITADA", "ACEITA", "RECOLHIDA", "EM_TRANSITO"] as DeliveryStatus[] },
+    },
+  });
+  if (openDeliveries > 0) {
+    throw new Error("Tem entregas em curso. Conclua-as antes de apagar a conta.");
+  }
+
+  const randomHash = await bcrypt.hash(randomBytes(32).toString("hex"), 10);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.product.updateMany({ where: { ownerId: userId }, data: { isAvailable: false } });
+    await tx.message.deleteMany({ where: { OR: [{ senderId: userId }, { receiverId: userId }] } });
+    await tx.notification.deleteMany({ where: { userId } });
+    await tx.identityVerification.deleteMany({ where: { userId } });
+    await tx.userSettings.deleteMany({ where: { userId } });
+
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        name: "Conta apagada",
+        email: `apagada-${userId}@deleted.nodjunta.gb`,
+        phone: null,
+        location: null,
+        photoUrl: null,
+        password: randomHash,
+        isVerified: false,
+        isActive: false,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
+    });
+
+    // Fecha a sessão antiga: o acesso passa a ser recusado
+    await tx.userSanction.create({
+      data: {
+        userId,
+        kind: "BLOQUEIO",
+        reason: "Conta apagada pelo utilizador.",
+        endsAt: null,
+        hiddenProductIds: [],
+        reportId: null,
+        createdBy: userId,
+      },
+    });
+  });
+
+  forgetBlocked();
+
+  return { deleted: true };
 }
