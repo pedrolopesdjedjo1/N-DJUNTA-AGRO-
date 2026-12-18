@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, Switch, Alert } from "react-native";
 import { Page, Title, SubTitle, Card, Btn, Field, useLoader, u } from "../components/ui";
-import { getSettings, updateSettings, changePassword, changePhone } from "../api/account";
+import { getSettings, updateSettings, changePassword, changePhone, deleteAccount } from "../api/account";
 import { getApiErrorMessage } from "../api/errorMessage";
 import { useLanguage } from "../context/LanguageContext";
+import { useAuth } from "../context/AuthContext";
 import { colors } from "../theme/colors";
 
 // Cada texto: [Português, English, Français]
@@ -75,14 +76,44 @@ const T: Record<string, [string, string, string]> = {
     "Impossible de changer le numéro.",
   ],
   privacyText: [
-    "Guardamos o seu nome, telefone, localização e as fotos e vídeos que publica, só para o funcionamento do NÔDJUNTA AGRO. O seu telefone pode aparecer a compradores e vendedores com quem negocia. Nunca partilhe a sua senha com ninguém.",
-    "We keep your name, phone, location and the photos and videos you publish, only for NÔDJUNTA AGRO to work. Your phone may be shown to the buyers and sellers you trade with. Never share your password with anyone.",
-    "Nous conservons votre nom, votre téléphone, votre localisation ainsi que les photos et vidéos que vous publiez, uniquement pour le fonctionnement de NÔDJUNTA AGRO. Votre téléphone peut apparaître aux acheteurs et vendeurs avec qui vous négociez. Ne partagez jamais votre mot de passe.",
+    "Guardamos o seu nome, telefone, localização e as fotos e vídeos que publica, só para o funcionamento do NÔDJUNTA AGRO. O seu telefone pode aparecer a compradores e vendedores com quem negocia. Nunca partilhamos os seus dados para publicidade. Pode apagar a sua conta e os seus dados pessoais a qualquer momento, em Configurações > Apagar a minha conta. Nunca partilhe a sua senha com ninguém.",
+    "We keep your name, phone, location and the photos and videos you publish, only for NÔDJUNTA AGRO to work. Your phone may be shown to the buyers and sellers you trade with. We never share your data for advertising. You can delete your account and personal data at any time, in Settings > Delete my account. Never share your password with anyone.",
+    "Nous conservons votre nom, votre téléphone, votre localisation ainsi que les photos et vidéos que vous publiez, uniquement pour le fonctionnement de NÔDJUNTA AGRO. Votre téléphone peut apparaître aux acheteurs et vendeurs avec qui vous négociez. Nous ne partageons jamais vos données à des fins publicitaires. Vous pouvez supprimer votre compte et vos données personnelles à tout moment, dans Paramètres > Supprimer mon compte. Ne partagez jamais votre mot de passe.",
   ],
   termsText: [
     "Ao usar o NÔDJUNTA AGRO você aceita: publicar apenas produtos permitidos e reais; tratar com respeito compradores, vendedores e transportadores; cumprir os pedidos aceites; não usar a plataforma para fraude. Contas com denúncias confirmadas podem ser suspensas. Em caso de dúvida, fale com o suporte.",
     "By using NÔDJUNTA AGRO you agree to: publish only allowed and real products; treat buyers, sellers and transporters with respect; fulfil accepted orders; not use the platform for fraud. Accounts with confirmed reports may be suspended. If in doubt, contact support.",
     "En utilisant NÔDJUNTA AGRO vous acceptez : de publier uniquement des produits autorisés et réels ; de traiter avec respect les acheteurs, vendeurs et transporteurs ; d'honorer les commandes acceptées ; de ne pas utiliser la plateforme pour des fraudes. Les comptes avec des signalements confirmés peuvent être suspendus. En cas de doute, contactez l'assistance.",
+  ],
+  deleteTitle: ["🗑️ Apagar a minha conta", "🗑️ Delete my account", "🗑️ Supprimer mon compte"],
+  deleteInfo: [
+    "Apaga o seu nome, número, e-mail, foto, localização e mensagens, e esconde os seus produtos. Não dá para desfazer. Tem de concluir ou cancelar os pedidos e entregas em curso antes.",
+    "This deletes your name, number, e-mail, photo, location and messages, and hides your products. It cannot be undone. You must finish or cancel any open orders and deliveries first.",
+    "Cela supprime votre nom, numéro, e-mail, photo, localisation et messages, et masque vos produits. Impossible d'annuler. Vous devez d'abord terminer ou annuler les commandes et livraisons en cours.",
+  ],
+  deleteBtn: ["Apagar a minha conta", "Delete my account", "Supprimer mon compte"],
+  deleteSure: ["Tem a certeza?", "Are you sure?", "Êtes-vous sûr ?"],
+  deleteConfirm: [
+    "A sua conta e os seus dados pessoais serão apagados para sempre.",
+    "Your account and personal data will be deleted forever.",
+    "Votre compte et vos données personnelles seront supprimés pour toujours.",
+  ],
+  cancel: ["Cancelar", "Cancel", "Annuler"],
+  deleteYes: ["Apagar", "Delete", "Supprimer"],
+  fillDelete: [
+    "Escreva a sua senha para apagar a conta.",
+    "Enter your password to delete the account.",
+    "Saisissez votre mot de passe pour supprimer le compte.",
+  ],
+  errDelete: [
+    "Não foi possível apagar a conta.",
+    "Could not delete the account.",
+    "Impossible de supprimer le compte.",
+  ],
+  deletedOk: [
+    "A sua conta foi apagada.",
+    "Your account was deleted.",
+    "Votre compte a été supprimé.",
   ],
 };
 
@@ -97,6 +128,7 @@ const FLAG_KEYS = [
 
 export default function SettingsScreen({ navigation }: any) {
   const { language } = useLanguage();
+  const { logout } = useAuth();
   const lang = String(language || "").toLowerCase();
   const idx = lang.startsWith("fr") ? 2 : lang.startsWith("en") ? 1 : 0;
   const t = (key: string) => (T[key] ? T[key][idx] : key);
@@ -111,6 +143,7 @@ export default function SettingsScreen({ navigation }: any) {
   const [repeatPassword, setRepeatPassword] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [phonePassword, setPhonePassword] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
   const [busy, setBusy] = useState("");
   const [showText, setShowText] = useState("");
 
@@ -187,6 +220,31 @@ export default function SettingsScreen({ navigation }: any) {
       loader.reload();
     } catch (e) {
       Alert.alert(t("error"), getApiErrorMessage(e, t("errPhone")));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function askDelete() {
+    if (!deletePassword) {
+      Alert.alert(t("attention"), t("fillDelete"));
+      return;
+    }
+    Alert.alert(t("deleteSure"), t("deleteConfirm"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("deleteYes"), style: "destructive", onPress: confirmDelete },
+    ]);
+  }
+
+  async function confirmDelete() {
+    setBusy("delete");
+    try {
+      await deleteAccount(deletePassword);
+      setDeletePassword("");
+      Alert.alert(t("done"), t("deletedOk"));
+      await logout();
+    } catch (e) {
+      Alert.alert(t("error"), getApiErrorMessage(e, t("errDelete")));
     } finally {
       setBusy("");
     }
@@ -271,6 +329,24 @@ export default function SettingsScreen({ navigation }: any) {
         </View>
         {showText === "privacy" ? <Text style={{ marginTop: 10, lineHeight: 21 }}>{t("privacyText")}</Text> : null}
         {showText === "terms" ? <Text style={{ marginTop: 10, lineHeight: 21 }}>{t("termsText")}</Text> : null}
+      </Card>
+
+      <SubTitle>{t("deleteTitle")}</SubTitle>
+      <Card>
+        <Text style={[u.muted, { lineHeight: 20 }]}>{t("deleteInfo")}</Text>
+        <Field
+          label={t("yourPass")}
+          value={deletePassword}
+          onChangeText={(v) => setDeletePassword(phoneUser ? digits(v) : v)}
+          secureTextEntry
+          keyboardType={phoneUser ? "number-pad" : "default"}
+        />
+        <Btn
+          kind="outline"
+          label={busy === "delete" ? t("saving") : t("deleteBtn")}
+          onPress={askDelete}
+          disabled={busy !== ""}
+        />
       </Card>
     </Page>
   );
