@@ -17,6 +17,10 @@ export async function changePhone(phone: string, password: string) {
   return (await api.patch("/api/settings/phone", { phone, password })).data;
 }
 
+export async function deleteAccount(password: string) {
+  return (await api.post("/api/settings/delete-account", { password })).data;
+}
+
 export async function createTicket(body: { kind: string; subject: string; message: string; orderId?: string }) {
   return (await api.post("/api/support/tickets", body)).data;
 }
