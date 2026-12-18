@@ -1,6 +1,12 @@
 import { Response } from "express";
 import { AuthRequest } from "../middleware/auth";
-import { getSettings, updateSettings, changePassword, changePhone } from "../services/settingsService";
+import {
+  getSettings,
+  updateSettings,
+  changePassword,
+  changePhone,
+  deleteAccount,
+} from "../services/settingsService";
 
 async function run(res: Response, work: () => Promise<any>, status = 200) {
   try {
@@ -32,4 +38,12 @@ export function phone(req: AuthRequest, res: Response) {
     return res.status(400).json({ error: "Preencha o novo número e a senha." });
   }
   return run(res, () => changePhone(req.userId!, newPhone, currentPassword));
+}
+
+export function closeAccount(req: AuthRequest, res: Response) {
+  const { password: currentPassword } = req.body ?? {};
+  if (!currentPassword) {
+    return res.status(400).json({ error: "Escreva a sua senha para apagar a conta." });
+  }
+  return run(res, () => deleteAccount(req.userId!, String(currentPassword)));
 }
