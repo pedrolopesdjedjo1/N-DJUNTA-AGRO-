@@ -3,7 +3,8 @@ import { Alert, Image, Text, View } from "react-native";
 import { Page, Title, SubTitle, Card, Badge, Btn, Chip, Field, useLoader, u } from "../components/ui";
 import { colors } from "../theme/colors";
 import { api } from "../api/client";
-import { pickImage, uploadImageBase64, PickedImage } from "../utils/storage";
+import { pickImage, PickedImage } from "../utils/storage";
+import { uploadPrivateImage } from "../utils/privateStorage";
 
 const TIPOS = [
   { value: "BI", label: "Bilhete de identidade" },
@@ -47,8 +48,8 @@ export default function VerificationScreen() {
     }
     setBusy(true);
     try {
-      const documentUrl = await uploadImageBase64(doc.base64, "id-");
-      const selfieUrl = selfie?.base64 ? await uploadImageBase64(selfie.base64, "selfie-") : undefined;
+      const documentUrl = await uploadPrivateImage(doc.base64);
+      const selfieUrl = selfie?.base64 ? await uploadPrivateImage(selfie.base64) : undefined;
       await api.post("/api/platform/identity", { documentKind: kind, documentUrl, selfieUrl, note: note.trim() || undefined });
       setDoc(null);
       setSelfie(null);
