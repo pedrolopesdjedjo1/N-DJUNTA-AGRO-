@@ -1,13 +1,33 @@
 import { prisma } from "../lib/prisma";
-import { IDENTITY_DOC_KINDS, IDENTITY_STATUS, isStorageUrl, roleName } from "../lib/adminUserCatalog";
+import { IDENTITY_DOC_KINDS, IDENTITY_STATUS, roleName } from "../lib/adminUserCatalog";
 import { values } from "../lib/ngoCatalog";
 import { clean, plain } from "../lib/agentScope";
 import { AdminSnapshot, loadAdmin } from "./adminAccess";
 import { logAudit } from "./adminAuditService";
+import { createViewUrl, isOwnPath, isPrivatePath } from "./privateFileService";
 
 const PAGE_SIZE = 25;
 const KIND_VALUES = values(IDENTITY_DOC_KINDS);
 const STATUS_VALUES = values(IDENTITY_STATUS);
+
+// Transforma o caminho privado num link temporário (registos antigos ficam como estão)
+async function viewable(path: string | null): Promise<string | null> {
+  if (!path) return null;
+  if (!isPrivatePath(path)) return path;
+  try {
+    return await createViewUrl(path);
+  } catch {
+    return null;
+  }
+}
+
+async function withLinks<T extends { documentUrl: string; selfieUrl: string | null }>(item: T) {
+  return {
+    ...item,
+    documentUrl: (await viewable(item.documentUrl)) ?? "",
+    selfieUrl: await viewable(item.selfieUrl),
+  };
+}
 
 async function notifyReviewers(title: string, message: string, relatedId: string) {
   const admins = await prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { id: true } });
@@ -39,15 +59,17 @@ export async function submitIdentity(userId: string, input: any) {
   if (!KIND_VALUES.includes(kind)) {
     throw new Error("Escolha o tipo de documento.");
   }
-  if (!isStorageUrl(input?.documentUrl)) {
+  const documentPath = String(input?.documentUrl ?? "");
+  if (!isOwnPath(documentPath, userId)) {
     throw new Error("Envie a foto do documento pelo app.");
   }
-  if (input?.selfieUrl && !isStorageUrl(input.selfieUrl)) {
+  const selfiePath = input?.selfieUrl ? String(input.selfieUrl) : null;
+  if (selfiePath && !isOwnPath(selfiePath, userId)) {
     throw new Error("Foto inválida.");
   }
 
   const created = await prisma.identityVerification.create({
-    data: { userId, documentKind: kind, documentUrl: input.documentUrl, selfieUrl: input.selfieUrl || null, note: clean(input?.note, 300) },
+    data: { userId, documentKind: kind, documentUrl: documentPath, selfieUrl: selfiePath, note: clean(input?.note, 300) },
   });
   await notifyReviewers("Pedido de verificação de identidade", `${user.name} enviou um documento para verificar.`, created.id);
 
@@ -96,9 +118,9 @@ export async function listIdentity(filters: { status?: string; q?: string; page?
     ...r,
     user: userMap.get(r.userId) ? { ...userMap.get(r.userId)!, roleName: roleName(userMap.get(r.userId)!.role) } : null,
   }));
-  if (needle) items = items.filter((i) => plain(`${i.user?.name} ${i.user?.phone}`).includes(needle));
+  if (needle) items = items.filter((i) => plain(`${i.user?.name} ${i.user?.phone}`).includes(needle)).slice(0, PAGE_SIZE);
 
-  return { counts, page, pageSize: PAGE_SIZE, items };
+  return { counts, page, pageSize: PAGE_SIZE, items: await Promise.all(items.map(withLinks)) };
 }
 
 export async function getIdentity(id: string) {
@@ -112,7 +134,11 @@ export async function getIdentity(id: string) {
     prisma.identityVerification.findMany({ where: { userId: item.userId, id: { not: id } }, orderBy: { createdAt: "desc" }, take: 5 }),
   ]);
 
-  return { item, user: user ? { ...user, roleName: roleName(user.role) } : null, previous };
+  return {
+    item: await withLinks(item),
+    user: user ? { ...user, roleName: roleName(user.role) } : null,
+    previous: await Promise.all(previous.map(withLinks)),
+  };
 }
 
 export async function reviewIdentity(admin: AdminSnapshot, id: string, input: any) {
