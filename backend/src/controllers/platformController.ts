@@ -1,27 +1,34 @@
-import { Router, Response } from "express";
+import { Response } from "express";
 import { AuthRequest } from "../middleware/auth";
-import { catalog, reportCreate, reportsMine, identityCreate, identityMine } from "../controllers/platformController";
-import { createUploadUrl } from "../services/privateFileService";
+import { fileReport, myReports } from "../services/adminReportService";
+import { submitIdentity, myIdentity } from "../services/adminIdentityService";
+import { REPORT_CATEGORIES, REPORT_TARGETS, IDENTITY_DOC_KINDS } from "../lib/adminUserCatalog";
 
-// Rotas para todas as pessoas com conta (não só administradores).
-// O authMiddleware entra no server.ts: app.use("/api/platform", authMiddleware, platformRoutes)
-const router = Router();
-
-router.get("/catalog", catalog);
-
-router.post("/reports", reportCreate);
-router.get("/reports/mine", reportsMine);
-
-router.post("/identity", identityCreate);
-router.get("/identity/mine", identityMine);
-
-// Autorização temporária para enviar um documento para o bucket privado
-router.post("/files/upload-url", async (req: AuthRequest, res: Response) => {
+async function run(res: Response, work: () => Promise<any>, status = 200) {
   try {
-    return res.status(201).json(await createUploadUrl(req.userId!, String(req.body?.mime ?? "")));
+    return res.status(status).json(await work());
   } catch (error: any) {
     return res.status(400).json({ error: error.message });
   }
-});
+}
 
-export default router;
+// Listas para as telas de denunciar e de pedir a verificação (qualquer pessoa)
+export function catalog(req: AuthRequest, res: Response) {
+  return res.status(200).json({ reportTargets: REPORT_TARGETS, reportCategories: REPORT_CATEGORIES, identityKinds: IDENTITY_DOC_KINDS });
+}
+
+export function reportCreate(req: AuthRequest, res: Response) {
+  return run(res, () => fileReport(req.userId!, req.body), 201);
+}
+
+export function reportsMine(req: AuthRequest, res: Response) {
+  return run(res, () => myReports(req.userId!));
+}
+
+export function identityCreate(req: AuthRequest, res: Response) {
+  return run(res, () => submitIdentity(req.userId!, req.body), 201);
+}
+
+export function identityMine(req: AuthRequest, res: Response) {
+  return run(res, () => myIdentity(req.userId!));
+}
