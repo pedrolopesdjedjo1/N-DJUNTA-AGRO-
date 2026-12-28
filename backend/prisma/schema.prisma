@@ -1000,6 +1000,7 @@ model ProductModeration {
   category String?
   reason String?
   reviewedAt DateTime?
+  reviewedBy String?
   qualityFlags String[]
   @@map("product_moderations")
 }
