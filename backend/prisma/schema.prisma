@@ -353,9 +353,9 @@ model UserSanction {
   endNote String?
   hiddenProductIds String[]
   kind String
-  endsAt DateTime
+  endsAt DateTime?
   reason String
-  reportId String
+  reportId String?
   createdBy String
   role String?
   createdAt DateTime @default(now())
