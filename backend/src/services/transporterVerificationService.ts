@@ -3,17 +3,37 @@ import { TRANSPORTER_DOCUMENT_KINDS, VERIFICATION_STATUS } from "../lib/transpor
 import { values } from "../lib/ngoCatalog";
 import { clean, plain } from "../lib/agentScope";
 import { assertTransporter, checklist, ensureProfile, getProfile, shapeDocuments } from "./transporterService";
+import { createViewUrl, isOwnPath, isPrivatePath } from "./privateFileService";
 
 const DOC_VALUES = values(TRANSPORTER_DOCUMENT_KINDS);
 const STATUS_VALUES = values(VERIFICATION_STATUS);
 const MAX_DOCUMENTS = 8;
 
-function validStorageUrl(url: any): boolean {
-  return (
-    typeof url === "string" &&
-    url.startsWith("https://") &&
-    url.includes(".supabase.co/storage/v1/object/public/")
+// Aceita o caminho privado da própria pessoa. O link público fica só até sair o APK novo.
+function validDocument(url: any, userId: string): boolean {
+  if (typeof url !== "string") return false;
+  if (isOwnPath(url, userId)) return true;
+  const base = String(process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
+  return base !== "" && url.startsWith(`${base}/storage/v1/object/public/produtos/doc-transportador-`);
+}
+
+// Transforma os caminhos privados em links temporários
+async function withLinks(documents: any[]) {
+  return Promise.all(
+    documents.map(async (doc) => {
+      if (!isPrivatePath(doc.url)) return doc;
+      try {
+        return { ...doc, url: await createViewUrl(doc.url) };
+      } catch {
+        return { ...doc, url: "" };
+      }
+    })
   );
+}
+
+async function profileWithLinks(userId: string, role: string | undefined) {
+  const result: any = await getProfile(userId, role);
+  return { ...result, documents: await withLinks(result.documents) };
 }
 
 function assertAdmin(role?: string) {
@@ -45,7 +65,7 @@ export async function addDocument(userId: string, role: string | undefined, inpu
   if (!name) {
     throw new Error("Escreva o nome do documento.");
   }
-  if (!validStorageUrl(input?.url)) {
+  if (!validDocument(input?.url, userId)) {
     throw new Error("Ficheiro inválido. Envie o documento pelo app.");
   }
 
@@ -66,7 +86,7 @@ export async function addDocument(userId: string, role: string | undefined, inpu
   }
 
   await prisma.transporterDocument.create({ data: { transporterId: userId, kind, name, url: input.url, expiresAt } });
-  return getProfile(userId, role);
+  return profileWithLinks(userId, role);
 }
 
 export async function deleteDocument(userId: string, role: string | undefined, id: string) {
@@ -78,7 +98,7 @@ export async function deleteDocument(userId: string, role: string | undefined, i
   }
 
   await prisma.transporterDocument.delete({ where: { id } });
-  return getProfile(userId, role);
+  return profileWithLinks(userId, role);
 }
 
 // =====================================================================
@@ -119,7 +139,7 @@ export async function submitVerification(userId: string, role: string | undefine
   });
   await notifyAdmins("Transportador para verificar", `${user.name} enviou os documentos para verificação.`, profile.id);
 
-  return getProfile(userId, role);
+  return profileWithLinks(userId, role);
 }
 
 // =====================================================================
@@ -147,7 +167,7 @@ export async function adminListTransporters(role: string | undefined, filters: {
   const deliveredMap = new Map((delivered as any[]).map((d) => [d.actorId, d._count._all]));
 
   const needle = plain(filters.q);
-  const items = profiles
+  const found = profiles
     .map((p) => ({
       profile: p,
       user: userMap.get(p.userId) ?? null,
@@ -156,8 +176,10 @@ export async function adminListTransporters(role: string | undefined, filters: {
     }))
     .filter((i) => !needle || plain(`${i.user?.name} ${i.user?.phone}`).includes(needle));
 
+  const items = await Promise.all(found.map(async (i) => ({ ...i, documents: await withLinks(i.documents) })));
+
   const counts: Record<string, number> = {};
-  groups.forEach((g) => (counts[g.verificationStatus] = g._count._all));
+  groups.forEach((g) => (counts[g.verificationStatus ?? ""] = g._count._all));
 
   return { counts, items };
 }
