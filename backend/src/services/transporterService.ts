@@ -3,6 +3,7 @@ import { CARGO_TYPES, TRANSPORTER_KINDS, VEHICLE_DOCUMENT_KINDS, VEHICLE_STATUS,
 import { values } from "../lib/ngoCatalog";
 import { REGIONS } from "../lib/ngoRegions";
 import { clean, safe } from "../lib/agentScope";
+import { createViewUrl, isPrivatePath } from "./privateFileService";
 
 const VEHICLE_VALUES = values(VEHICLE_TYPES);
 const STATUS_VALUES = values(VEHICLE_STATUS);
@@ -43,6 +44,20 @@ export function shapeDocuments(documents: any[]) {
       expiringSoon: expires !== null && expires >= now && expires - now <= 30 * DAY,
     };
   });
+}
+
+// Transforma os caminhos privados dos documentos em links temporários
+async function withLinks<T extends { url: string }>(documents: T[]): Promise<T[]> {
+  return Promise.all(
+    documents.map(async (doc) => {
+      if (!isPrivatePath(doc.url)) return doc;
+      try {
+        return { ...doc, url: await createViewUrl(doc.url) };
+      } catch {
+        return { ...doc, url: "" };
+      }
+    })
+  );
 }
 
 export function checklist(profile: any, user: any, documents: any[]) {
@@ -104,7 +119,7 @@ export async function getProfile(userId: string, role?: string) {
 
   // Quem já estava verificado antes desta função continua aprovado
   const status = user.isVerified && profile.verificationStatus === "RASCUNHO" ? "APROVADO" : profile.verificationStatus;
-  const shaped = shapeDocuments(documents);
+  const shaped = await withLinks(shapeDocuments(documents) as any[]);
 
   return {
     profile: { ...profile, verificationStatus: status },
