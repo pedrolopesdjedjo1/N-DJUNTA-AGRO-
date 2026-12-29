@@ -69,7 +69,7 @@ export async function submitIdentity(userId: string, input: any) {
   }
 
   const created = await prisma.identityVerification.create({
-    data: { userId, documentKind: kind, documentUrl: documentPath, selfieUrl: selfiePath, note: clean(input?.note, 300) },
+    data: { userId, status: "PENDENTE", documentKind: kind, documentUrl: documentPath, selfieUrl: selfiePath, note: clean(input?.note, 300) },
   });
   await notifyReviewers("Pedido de verificação de identidade", `${user.name} enviou um documento para verificar.`, created.id);
 
