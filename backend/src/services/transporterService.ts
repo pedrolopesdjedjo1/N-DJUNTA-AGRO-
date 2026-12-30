@@ -29,8 +29,13 @@ export function assertTransporter(role?: string) {
 
 export async function ensureProfile(userId: string) {
   const found = await prisma.transporterProfile.findUnique({ where: { userId } });
-  if (found) return found;
-  return prisma.transporterProfile.create({ data: { userId } });
+  const profile = found ?? (await prisma.transporterProfile.create({ data: { userId, verificationStatus: "RASCUNHO", vehicleStatus: "OPERACIONAL" } }));
+  // Perfis antigos podem não ter estado guardado
+  return {
+    ...profile,
+    verificationStatus: profile.verificationStatus || "RASCUNHO",
+    vehicleStatus: profile.vehicleStatus || "OPERACIONAL",
+  };
 }
 
 export function shapeDocuments(documents: any[]) {
@@ -122,7 +127,7 @@ export async function getProfile(userId: string, role?: string) {
   const shaped = await withLinks(shapeDocuments(documents) as any[]);
 
   return {
-    profile: { ...profile, verificationStatus: status },
+    profile: { ...profile, verificationStatus: status, vehicleYear: profile.vehicleYear || null, capacityKg: profile.capacityKg || null },
     user,
     documents: shaped,
     vehicleDocuments: shaped.filter((d) => d.forVehicle),
@@ -160,8 +165,9 @@ export async function saveProfile(userId: string, role: string | undefined, inpu
   if (input?.vehicleModel !== undefined) data.vehicleModel = clean(input.vehicleModel, 40);
 
   if (input?.vehicleYear !== undefined) {
-    if (input.vehicleYear === null || input.vehicleYear === "") {
-      data.vehicleYear = null;
+    // A coluna não aceita vazio: 0 quer dizer "não preenchido"
+    if (!input.vehicleYear || Number(input.vehicleYear) === 0) {
+      data.vehicleYear = 0;
     } else {
       const year = Math.floor(Number(input.vehicleYear));
       if (isNaN(year) || year < 1950 || year > new Date().getFullYear() + 1) {
@@ -177,8 +183,8 @@ export async function saveProfile(userId: string, role: string | undefined, inpu
   }
 
   if (input?.capacityKg !== undefined) {
-    if (input.capacityKg === null || input.capacityKg === "") {
-      data.capacityKg = null;
+    if (!input.capacityKg || Number(input.capacityKg) === 0) {
+      data.capacityKg = 0;
     } else {
       const n = Number(String(input.capacityKg).replace(",", "."));
       if (isNaN(n) || n <= 0 || n > 200000) {
@@ -339,7 +345,7 @@ export async function getPublicTransporter(viewerId: string, transporterId: stri
       vehicleType: profile.vehicleType,
       vehicleBrand: profile.vehicleBrand,
       vehicleModel: profile.vehicleModel,
-      vehicleYear: profile.vehicleYear,
+      vehicleYear: profile.vehicleYear || null,
       vehiclePhotos: profile.vehiclePhotos,
       cargoTypes: profile.cargoTypes,
       capacityKg: profile.capacityKg,
